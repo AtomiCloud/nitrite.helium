@@ -4,6 +4,14 @@ import type { LogtoConfig } from '../config/auth/logto.config.ts';
 const SKEW_MS = 30_000;
 const DEFAULT_TIMEOUT_S = 10;
 const DEFAULT_SCOPE = 'tin';
+const OAUTH_ERROR_CODES = new Set([
+  'invalid_request',
+  'invalid_client',
+  'invalid_grant',
+  'unauthorized_client',
+  'unsupported_grant_type',
+  'invalid_scope',
+]);
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -46,6 +54,8 @@ class LogtoAuth implements Auth {
 
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), timeoutMs);
+    const issuedAtMs = this.now();
+    let text: string;
     let res: Response;
     try {
       res = await this.fetchFn(c.tokenEndpoint, {
@@ -58,14 +68,13 @@ class LogtoAuth implements Auth {
         body: body.toString(),
         signal: ac.signal,
       });
+      text = await res.text();
     } catch (e) {
-      clearTimeout(timer);
       const name = e instanceof Error ? e.name : 'Error';
       throw new Error(`logto token request failed (${ac.signal.aborted ? 'timeout' : name})`);
+    } finally {
+      clearTimeout(timer);
     }
-
-    const text = await res.text().catch(() => '');
-    clearTimeout(timer);
     let json: Record<string, unknown> = {};
     try {
       json = JSON.parse(text);
@@ -73,7 +82,7 @@ class LogtoAuth implements Auth {
       // non-JSON body; ignore content (could echo secrets)
     }
     if (!res.ok) {
-      const err = typeof json.error === 'string' ? json.error.slice(0, 100) : '';
+      const err = typeof json.error === 'string' && OAUTH_ERROR_CODES.has(json.error) ? json.error : '';
       throw new Error(`logto token endpoint returned status ${res.status}${err ? ` (${err})` : ''}`);
     }
     const token = json.access_token;
@@ -84,7 +93,7 @@ class LogtoAuth implements Auth {
     if (!Number.isFinite(ttl) || ttl <= 0) throw new Error('logto token response has no valid expires_in');
 
     this.#token = token;
-    this.#expMs = this.now() + ttl * 1000 - SKEW_MS;
+    this.#expMs = issuedAtMs + ttl * 1000 - SKEW_MS;
     return token;
   }
 }

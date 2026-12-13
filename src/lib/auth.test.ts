@@ -155,3 +155,62 @@ describe('LogtoAuth scopes', () => {
     expect(body.get('scope')).toBe('read:x write:y');
   });
 });
+
+describe('LogtoAuth response-reflects-secret and timing', () => {
+  const errOf = async (a: LogtoAuth) =>
+    a.Token().then(
+      () => undefined,
+      (x: Error) => x,
+    );
+
+  test('secret in OAuth error / error_description / token_type is never surfaced', async () => {
+    for (const mk of [
+      () => new Response(JSON.stringify({ error: SECRET, error_description: SECRET }), { status: 400 }),
+      () => new Response(JSON.stringify({ error: 'invalid_client', error_description: SECRET }), { status: 401 }),
+      () => new Response(JSON.stringify({ access_token: 't', token_type: SECRET, expires_in: 60 }), { status: 200 }),
+    ]) {
+      const e = await errOf(new LogtoAuth(cfg, async () => mk()));
+      expect(e).toBeDefined();
+      expect(e!.message).not.toContain(SECRET);
+    }
+  });
+
+  test('allowlisted OAuth error code is kept, unknown dropped', async () => {
+    const e1 = await errOf(
+      new LogtoAuth(cfg, async () => new Response(JSON.stringify({ error: 'invalid_client' }), { status: 401 })),
+    );
+    expect(e1!.message).toBe('logto token endpoint returned status 401 (invalid_client)');
+    const e2 = await errOf(
+      new LogtoAuth(cfg, async () => new Response(JSON.stringify({ error: 'weird' }), { status: 400 })),
+    );
+    expect(e2!.message).toBe('logto token endpoint returned status 400');
+  });
+
+  test('body read failure is a sanitized request error, not a validation error', async () => {
+    const a = new LogtoAuth(cfg, async () => {
+      const r = new Response('x');
+      (r as any).text = () => Promise.reject(new Error(`reset ${SECRET}`));
+      return r;
+    });
+    const e = await errOf(a);
+    expect(e!.message).toContain('logto token request failed');
+    expect(e!.message).not.toContain(SECRET);
+    expect(e!.message).not.toContain('no access_token');
+  });
+
+  test('expiry is measured from request start, not response arrival', async () => {
+    let now = 0;
+    let n = 0;
+    const a = new LogtoAuth(
+      { ...cfg, timeoutSeconds: 60 },
+      async () => {
+        now += 45_000; // slow response
+        return ok(`tok${++n}`, 60);
+      },
+      () => now,
+    );
+    await a.Token();
+    now += 1_000; // t=46s: start-based expiry is 60-30=30s => already stale
+    expect(await a.Token()).toBe('tok2');
+  });
+});

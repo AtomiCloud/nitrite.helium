@@ -21,12 +21,12 @@ resource `https://api.snatcherseal.local`, issuer `http://localhost:3001/oidc`. 
 zinc reads the `roles` array of the access token (no scope→role mapping). The helium M2M app needs
 role **`tin`** (custom token claims); admin is not required. zinc endpoints helium uses:
 
-| call | policy |
-|---|---|
-| `GET schedule/latest`, `PUT schedule/bulk` | `AdminOrTin` |
-| `GET booking/refund`, `POST booking/refund/{id}`, `POST booking/revert/{id}` | `AdminOrTin` |
-| `GET booking/{id}` | any authenticated user |
-| `GET timing/{direction}`, `GET schedule/range/{from}/{to}` | anonymous |
+| call                                                                         | policy                 |
+| ---------------------------------------------------------------------------- | ---------------------- |
+| `GET schedule/latest`, `PUT schedule/bulk`                                   | `AdminOrTin`           |
+| `GET booking/refund`, `POST booking/refund/{id}`, `POST booking/revert/{id}` | `AdminOrTin`           |
+| `GET booking/{id}`                                                           | any authenticated user |
+| `GET timing/{direction}`, `GET schedule/range/{from}/{to}`                   | anonymous              |
 
 ## Configuration
 

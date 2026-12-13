@@ -26,7 +26,7 @@ zinc:
       enabled: true
       className: traefik
       hosts:
-        - host: api.zinc.nitroso.tauros.lvh.me
+        - host: api.zinc.snatcherseal.tauros.lvh.me
           paths:
             - path: /
               pathType: ImplementationSpecific
@@ -34,7 +34,7 @@ zinc:
   migration:
     enabled: true
     image:
-      repository: ghcr.io/atomicloud/nitroso.zinc/migrate-arm
+      repository: ghcr.io/atomicloud/snatcherseal.zinc/migrate-arm
 
   maincache:
     enable: true

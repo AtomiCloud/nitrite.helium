@@ -3,7 +3,7 @@ $schema: ./schema.json
 
 app:
   landscape: lapras
-  platform: nitroso
+  platform: snatcherseal
   service: helium
   module: pollee
   version: '1.0'

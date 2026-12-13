@@ -1,5 +1,3 @@
-import type DescopeClient from '@descope/node-sdk';
-
 interface RetrieveResult {
   date: Date;
 
@@ -8,10 +6,8 @@ interface RetrieveResult {
   wToJ: string[];
 }
 
-type Descope = ReturnType<typeof DescopeClient>;
-
 interface Auth {
   Token(): Promise<string>;
 }
 
-export type { RetrieveResult, Auth, Descope };
+export type { RetrieveResult, Auth };

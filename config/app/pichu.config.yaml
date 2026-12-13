@@ -14,9 +14,13 @@ cache:
     tls: false
 
 auth:
-  descope:
-    id: 'P2Ya3WPmBmUBwJzhWoVB5uNeK7gg'
-    key: ''
+  logto:
+    tokenEndpoint: 'http://localhost:3001/oidc/token'
+    clientId: ''
+    clientSecret: ''
+    resource: 'https://api.snatcherseal.local'
+    scopes: 'tin'
+    timeoutSeconds: 10
 
 otel:
   logging:

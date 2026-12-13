@@ -20,6 +20,10 @@ A Chart to deploy Bun Cronjob
 | image.repository | string | `"snatcherseal-helium-scheduler"` |  |
 | image.tag | string | `""` |  |
 | imagePullSecrets | list | `[]` |  |
+| logtoAuth | object | `{"enabled":true,"keys":{"CLIENT_ID":"SNATCHERSEAL_AUTH__CLIENT_ID","CLIENT_SECRET":"SNATCHERSEAL_AUTH__CLIENT_SECRET","RESOURCE":"SNATCHERSEAL_AUTH__RESOURCE","SCOPES":"SNATCHERSEAL_AUTH__SCOPES","TIMEOUT_SECONDS":"SNATCHERSEAL_AUTH__TIMEOUT_SECONDS","TOKEN_ENDPOINT":"SNATCHERSEAL_AUTH__TOKEN_ENDPOINT"},"secretName":""}` | Logto M2M auth wiring (SNATCHERSEAL_AUTH__*). Referenced from a Secret, never inlined. Non-secret defaults live in app/*.config.yaml (auth.logto.*). |
+| logtoAuth.enabled | bool | `true` | Render explicit secretKeyRef env (optional keys); envFromSecret also carries them |
+| logtoAuth.keys | object | `{"CLIENT_ID":"SNATCHERSEAL_AUTH__CLIENT_ID","CLIENT_SECRET":"SNATCHERSEAL_AUTH__CLIENT_SECRET","RESOURCE":"SNATCHERSEAL_AUTH__RESOURCE","SCOPES":"SNATCHERSEAL_AUTH__SCOPES","TIMEOUT_SECONDS":"SNATCHERSEAL_AUTH__TIMEOUT_SECONDS","TOKEN_ENDPOINT":"SNATCHERSEAL_AUTH__TOKEN_ENDPOINT"}` | Secret key per variable |
+| logtoAuth.secretName | string | `""` | Secret name; empty = envFromSecret |
 | nameOverride | string | `""` |  |
 | nodeSelector | object | `{}` |  |
 | podAnnotations | object | `{}` |  |

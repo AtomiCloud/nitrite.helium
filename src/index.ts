@@ -14,8 +14,9 @@ import { Watcher } from './lib/watcher.ts';
 import { Poller } from './lib/poller.ts';
 import { Streamer } from './lib/streamer.ts';
 import { Authenticator } from './lib/authenticator.ts';
-import { loadDescope, loadRedis, loadZinc } from './constructors.ts';
-import { DescopeAuth } from './lib/auth.ts';
+import { loadRedis, loadZinc } from './constructors.ts';
+import { LogtoAuth } from './lib/auth.ts';
+import { applyAuthEnv } from './config/auth/logto.config.ts';
 import type { Auth } from './lib/interfaces.ts';
 import { DetailFactory } from './errors/error_utility.ts';
 import { Utility } from './utility.ts';
@@ -41,8 +42,7 @@ const logger = pinoCaller(baseLogger);
 
 // Start DI
 const caches = loadRedis(cfg);
-const descope = loadDescope(cfg.auth.descope);
-const auth: Auth = new DescopeAuth(descope, cfg.auth.descope);
+const auth: Auth = new LogtoAuth(applyAuthEnv(cfg.auth.logto));
 const zincDate = new ZincDate();
 const searchCore = new SearchCore(cfg.app.searcher, logger);
 const mobileSearchCore = new MobileSearchCore(cfg.app.searcher, logger);

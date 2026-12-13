@@ -1,9 +1,9 @@
 import { ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
-import { DescopeConfig } from './auth/descope.config';
+import { LogtoConfig } from './auth/logto.config';
 
 export class AuthConfig {
   @ValidateNested()
-  @Type(() => DescopeConfig)
-  descope!: DescopeConfig;
+  @Type(() => LogtoConfig)
+  logto!: LogtoConfig;
 }

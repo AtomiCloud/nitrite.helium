@@ -12,7 +12,6 @@
     "typescript": "^5.0.0"
   },
   "dependencies": {
-    "@descope/node-sdk": "^1.6.2",
     "@opentelemetry/auto-instrumentations-node": "^0.40.2",
     "@opentelemetry/context-async-hooks": "^1.18.1",
     "@opentelemetry/exporter-metrics-otlp-proto": "^0.45.1",

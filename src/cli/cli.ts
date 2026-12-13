@@ -91,7 +91,17 @@ class Cli {
   }
 
   async start(): Promise<void> {
-    this.logger.debug(this.cfg, 'Starting CLI');
+    // never dump the whole config: it holds auth, cache and proxy secrets
+    this.logger.debug(
+      {
+        landscape: this.cfg.app.landscape,
+        platform: this.cfg.app.platform,
+        service: this.cfg.app.service,
+        module: this.cfg.app.module,
+        version: this.cfg.app.version,
+      },
+      'Starting CLI',
+    );
     const a = this.cfg.app;
     const tracer = trace.getTracer(`${a.platform}.${a.service}.${a.module}`);
     program.name('snatcherseal-helium').description('SnatcherSeal Helium - Pollee Job').version('0.0.0');

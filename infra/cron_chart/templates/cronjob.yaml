@@ -54,6 +54,7 @@ spec:
               env:
                 - name: LANDSCAPE
                   value: {{ .Values.serviceTree.landscape }}
+                {{- include "bun-cron-chart.logtoEnv" . | nindent 16 }}
               volumeMounts:
                 - mountPath: "{{ .Values.configMountPath }}/{{ .Values.serviceTree.landscape }}.config.yaml"
                   name: config-volume

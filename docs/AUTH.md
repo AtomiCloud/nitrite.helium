@@ -38,3 +38,20 @@ File keys `auth.logto.{tokenEndpoint,clientId,clientSecret,resource,scopes,timeo
 Local run: map zinc seed `.env` `LOGTO_HELIUM_CLIENT_ID` / `LOGTO_HELIUM_CLIENT_SECRET` to
 `SNATCHERSEAL_AUTH__CLIENT_ID` / `SNATCHERSEAL_AUTH__CLIENT_SECRET`. Never commit them.
 Regenerate config schemas with `pls generate:config:schema` (then copy to both chart `app/` dirs).
+
+## Deployment wiring
+
+`infra/cron_chart` renders optional `secretKeyRef` env for all six `SNATCHERSEAL_AUTH__*` variables
+(values `logtoAuth.{enabled,secretName,keys}`; secret defaults to `envFromSecret`, the ExternalSecret-synced
+helium secret). The tin poller creates helium Jobs with the same refs (`poller.pollee.authSecretRef`).
+Required secret keys: `SNATCHERSEAL_AUTH__CLIENT_ID`, `SNATCHERSEAL_AUTH__CLIENT_SECRET`. Nothing secret
+is written to the chart.
+
+## Live check (local only)
+
+```bash
+LOGTO_SEED_ENV=<zinc>/infra/local/logto/.env ZINC_URL=http://localhost:9002 bun scripts/live/logto-live.ts
+```
+
+Uses the real `LogtoAuth`: roles `[tin]`, no token → 401, helium provider → 200 on `GET /api/v1.0/booking/refund`,
+plain user → 403. Never runs pollers or touches KTMB.

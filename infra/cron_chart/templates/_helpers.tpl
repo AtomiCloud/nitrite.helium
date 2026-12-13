@@ -93,8 +93,8 @@ Create the name of the service account to use
 - name: SNATCHERSEAL_AUTH__{{ $name }}
   valueFrom:
     secretKeyRef:
-      name: {{ $secret }}
-      key: {{ $key }}
+      name: {{ $secret | quote }}
+      key: {{ $key | quote }}
       optional: true
 {{- end }}
 {{- end }}

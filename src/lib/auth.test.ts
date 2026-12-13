@@ -8,7 +8,7 @@ const cfg: LogtoConfig = {
   clientId: 'cid',
   clientSecret: SECRET,
   resource: 'https://api.snatcherseal.local',
-  scopes: '',
+  scopes: 'tin',
   timeoutSeconds: 2,
 };
 
@@ -33,12 +33,12 @@ describe('LogtoAuth', () => {
     const body = new URLSearchParams(init.body as string);
     expect(body.get('grant_type')).toBe('client_credentials');
     expect(body.get('resource')).toBe('https://api.snatcherseal.local');
-    expect(body.has('scope')).toBe(false);
+    expect(body.get('scope')).toBe('tin');
     expect(body.get('client_secret')).toBeNull();
     expect(init.signal).toBeDefined();
   });
 
-  test('omits empty resource and scope', async () => {
+  test('omits empty resource and defaults scope to tin', async () => {
     let body = new URLSearchParams();
     const a = new LogtoAuth({ ...cfg, resource: '', scopes: '' }, async (_u, i) => {
       body = new URLSearchParams(i.body as string);
@@ -46,7 +46,7 @@ describe('LogtoAuth', () => {
     });
     await a.Token();
     expect(body.has('resource')).toBe(false);
-    expect(body.has('scope')).toBe(false);
+    expect(body.get('scope')).toBe('tin');
   });
 
   test('caches until skew before expiry then refreshes', async () => {

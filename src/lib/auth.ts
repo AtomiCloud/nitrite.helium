@@ -3,6 +3,7 @@ import type { LogtoConfig } from '../config/auth/logto.config.ts';
 
 const SKEW_MS = 30_000;
 const DEFAULT_TIMEOUT_S = 10;
+const DEFAULT_SCOPE = 'tin';
 
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -36,7 +37,7 @@ class LogtoAuth implements Auth {
   private async refresh(): Promise<string> {
     const c = this.config;
     const body = new URLSearchParams({ grant_type: 'client_credentials' });
-    if (c.scopes?.trim()) body.set('scope', c.scopes.trim());
+    body.set('scope', c.scopes?.trim() || DEFAULT_SCOPE);
     if (c.resource) body.set('resource', c.resource);
     const basic = Buffer.from(`${encodeURIComponent(c.clientId)}:${encodeURIComponent(c.clientSecret)}`).toString(
       'base64',

@@ -7,8 +7,9 @@ helium calls **zinc** with a Logto access token from OAuth2 `client_credentials`
 
 `POST <tokenEndpoint>` with `Authorization: Basic base64(clientId:clientSecret)`,
 `application/x-www-form-urlencoded`, body `grant_type=client_credentials&resource=<resource>`
-(+ `scope=<scopes>` only if set). Local defaults: endpoint `http://localhost:3001/oidc/token`,
-resource `https://api.snatcherseal.local`, issuer `http://localhost:3001/oidc`. Scopes are empty by default.
+
+- `scope=<scopes>`. Local defaults: endpoint `http://localhost:3001/oidc/token`,
+  resource `https://api.snatcherseal.local`, issuer `http://localhost:3001/oidc`. Scope defaults to `tin`: the Logto M2M role `tin` owns the zinc API permission `tin`, and the token customizer maps token scope `tin` to `roles:["tin"]`.
 
 ## Behaviour
 
@@ -33,7 +34,7 @@ role **`tin`** (custom token claims); admin is not required. zinc endpoints heli
 File keys `auth.logto.{tokenEndpoint,clientId,clientSecret,resource,scopes,timeoutSeconds}`
 (also `ATOMI_AUTH__LOGTO__*`). Shared env overlay wins (identical in tin):
 `SNATCHERSEAL_AUTH__TOKEN_ENDPOINT`, `__CLIENT_ID`, `__CLIENT_SECRET`, `__RESOURCE`, `__SCOPES`
-(space-separated), `__TIMEOUT_SECONDS`.
+(space-separated, default `tin`), `__TIMEOUT_SECONDS`.
 
 Local run: map zinc seed `.env` `LOGTO_HELIUM_CLIENT_ID` / `LOGTO_HELIUM_CLIENT_SECRET` to
 `SNATCHERSEAL_AUTH__CLIENT_ID` / `SNATCHERSEAL_AUTH__CLIENT_SECRET`. Never commit them.

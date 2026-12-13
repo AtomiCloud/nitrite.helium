@@ -17,9 +17,13 @@ app:
   watcher:
     delay: 1
 auth:
-  descope:
-    id: 'P2Ya46UVwFV8nTwNGZWpxRtyL7Jj'
-    key: ''
+  logto:
+    tokenEndpoint: 'http://localhost:3001/oidc/token'
+    clientId: ''
+    clientSecret: ''
+    resource: 'https://api.snatcherseal.local'
+    scopes: ''
+    timeoutSeconds: 10
 
 zinc:
   domain: 'zinc-api'

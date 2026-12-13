@@ -32,19 +32,8 @@
     },
     "AuthConfig": {
       "properties": {
-        "descope": {
-          "$ref": "#/definitions/DescopeConfig"
-        }
-      },
-      "type": "object"
-    },
-    "DescopeConfig": {
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "key": {
-          "type": "string"
+        "logto": {
+          "$ref": "#/definitions/LogtoConfig"
         }
       },
       "type": "object"
@@ -128,6 +117,30 @@
           "type": "number"
         }
       },
+      "type": "object"
+    },
+    "LogtoConfig": {
+      "properties": {
+        "clientId": {
+          "type": "string"
+        },
+        "clientSecret": {
+          "type": "string"
+        },
+        "resource": {
+          "type": "string"
+        },
+        "scopes": {
+          "type": "string"
+        },
+        "timeoutSeconds": {
+          "type": "number"
+        },
+        "tokenEndpoint": {
+          "type": "string"
+        }
+      },
+      "required": ["clientId", "clientSecret", "tokenEndpoint"],
       "type": "object"
     },
     "MetricsConfig": {

@@ -1,8 +1,6 @@
 import Redis, { type RedisOptions } from 'ioredis';
 import type { RootConfig } from './config/root.config.ts';
-import type { Auth, Descope } from './lib/interfaces.ts';
-import type { DescopeConfig } from './config/auth/descope.config.ts';
-import DescopeClient from '@descope/node-sdk';
+import type { Auth } from './lib/interfaces.ts';
 import { Api } from './lib/zinc/Api.ts';
 import type { ApiConfig } from './lib/zinc/http-client.ts';
 import type { ZincConfig } from './config/zinc.config.ts';
@@ -35,9 +33,6 @@ const loadRedis = (config: RootConfig): Map<string, Redis> => {
   );
 };
 
-const loadDescope = (config: DescopeConfig): Descope =>
-  DescopeClient({ projectId: config.id, managementKey: config.key });
-
 const loadZinc = (config: ZincConfig, auth: Auth): Api => {
   const c = {
     baseUrl: `${config.scheme}://${config.domain}`,
@@ -53,4 +48,4 @@ const loadZinc = (config: ZincConfig, auth: Auth): Api => {
   return new Api(c);
 };
 
-export { loadRedis, loadDescope, loadZinc };
+export { loadRedis, loadZinc };

@@ -42,7 +42,7 @@ jobs:
     strategy:
       matrix:
         configs:
-          - image-name: nitroso-helium
+          - image-name: snatcherseal-helium
             dockerfile: ./infra/Dockerfile
             context: .
             platform: linux/arm64,linux/amd64
@@ -133,7 +133,7 @@ jobs:
           GITHUB_REPO_REF: ${{ github.repository }}
           GITHUB_SHA: ${{ github.sha }}
           GITHUB_BRANCH: ${{ env.GITHUB_REF_SLUG_URL }}
-          CI_DOCKER_IMAGES: 'nitroso-helium'
+          CI_DOCKER_IMAGES: 'snatcherseal-helium'
 
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

@@ -1,6 +1,6 @@
 serviceTree:
   landscape: lapras
-  platform: nitroso
+  platform: snatcherseal
   service: helium
   module: scheduler
 
@@ -16,12 +16,12 @@ appSettings: {}
 
 annotations: {}
 
-envFromSecret: nitroso-helium
+envFromSecret: snatcherseal-helium
 
 configMountPath: /app/config/app
 
 image:
-  repository: nitroso-helium-scheduler
+  repository: snatcherseal-helium-scheduler
   pullPolicy: IfNotPresent
   tag: ''
 

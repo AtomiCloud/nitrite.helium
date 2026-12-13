@@ -14,10 +14,10 @@ A Chart to deploy Bun Cronjob
 | appSettings | object | `{}` |  |
 | concurrencyPolicy | string | `""` | Allow, Forbid or Replace overlapping runs (unset = Kubernetes default Allow) |
 | configMountPath | string | `"/app/config/app"` |  |
-| envFromSecret | string | `"nitroso-helium"` |  |
+| envFromSecret | string | `"snatcherseal-helium"` |  |
 | fullnameOverride | string | `""` |  |
 | image.pullPolicy | string | `"IfNotPresent"` |  |
-| image.repository | string | `"nitroso-helium-scheduler"` |  |
+| image.repository | string | `"snatcherseal-helium-scheduler"` |  |
 | image.tag | string | `""` |  |
 | imagePullSecrets | list | `[]` |  |
 | nameOverride | string | `""` |  |
@@ -33,7 +33,7 @@ A Chart to deploy Bun Cronjob
 | serviceAccount.name | string | `""` |  |
 | serviceTree.landscape | string | `"lapras"` |  |
 | serviceTree.module | string | `"scheduler"` |  |
-| serviceTree.platform | string | `"nitroso"` |  |
+| serviceTree.platform | string | `"snatcherseal"` |  |
 | serviceTree.service | string | `"helium"` |  |
 | tolerations | list | `[]` |  |
 | topologySpreadConstraints | object | `{}` |  |

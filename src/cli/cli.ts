@@ -94,7 +94,7 @@ class Cli {
     this.logger.debug(this.cfg, 'Starting CLI');
     const a = this.cfg.app;
     const tracer = trace.getTracer(`${a.platform}.${a.service}.${a.module}`);
-    program.name('nitroso-helium').description('Nitroso Helium - Pollee Job').version('0.0.0');
+    program.name('snatcherseal-helium').description('SnatcherSeal Helium - Pollee Job').version('0.0.0');
 
     program
       .command('schedule')

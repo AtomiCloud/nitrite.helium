@@ -1,4 +1,4 @@
-import { IsNumber, IsOptional, IsString, IsUrl } from 'class-validator';
+import { IsNotEmpty, IsNumber, IsOptional, IsString, IsUrl } from 'class-validator';
 
 export class LogtoConfig {
   @IsUrl({ require_tld: false, protocols: ['http', 'https'] })
@@ -12,8 +12,8 @@ export class LogtoConfig {
 
   // RFC 8707 resource indicator (the zinc API audience)
   @IsString()
-  @IsOptional()
-  resource?: string;
+  @IsNotEmpty()
+  resource!: string;
 
   // space-separated scopes
   @IsString()

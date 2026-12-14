@@ -1,5 +1,7 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, test } from 'bun:test';
+import 'should';
 import { LogtoAuth } from './auth.ts';
+import { InMemoryTokenCache } from './token_cache.ts';
 import { applyAuthEnv, type LogtoConfig } from '../config/auth/logto.config.ts';
 
 const SECRET = 's3cr3t-value';
@@ -15,8 +17,24 @@ const cfg: LogtoConfig = {
 const ok = (token: string, ttl = 3600) =>
   new Response(JSON.stringify({ access_token: token, token_type: 'Bearer', expires_in: ttl }), { status: 200 });
 
+const errOf = async (a: LogtoAuth): Promise<Error | undefined> =>
+  a.Token().then(
+    () => undefined,
+    (x: Error) => x,
+  );
+
+/** A fake token endpoint whose responses are released by the test (no sleeping). */
+const deferred = () => {
+  let release!: (r: Response) => void;
+  const promise = new Promise<Response>(res => {
+    release = res;
+  });
+  return { promise, release };
+};
+
 describe('LogtoAuth', () => {
   test('sends client_credentials with Basic auth, resource and scope', async () => {
+    // Arrange
     let url = '';
     let init: RequestInit = {};
     const a = new LogtoAuth(cfg, async (u, i) => {
@@ -24,32 +42,43 @@ describe('LogtoAuth', () => {
       init = i;
       return ok('tok1');
     });
-    expect(await a.Token()).toBe('tok1');
-    expect(url).toBe(cfg.tokenEndpoint);
-    expect(init.method).toBe('POST');
+
+    // Act
+    const token = await a.Token();
+
+    // Assert
+    token.should.equal('tok1');
+    url.should.equal(cfg.tokenEndpoint);
+    init.method!.should.equal('POST');
     const h = init.headers as Record<string, string>;
-    expect(h.Authorization).toBe(`Basic ${Buffer.from(`cid:${SECRET}`).toString('base64')}`);
-    expect(h['Content-Type']).toBe('application/x-www-form-urlencoded');
+    h.Authorization.should.equal(`Basic ${Buffer.from(`cid:${SECRET}`).toString('base64')}`);
+    h['Content-Type'].should.equal('application/x-www-form-urlencoded');
     const body = new URLSearchParams(init.body as string);
-    expect(body.get('grant_type')).toBe('client_credentials');
-    expect(body.get('resource')).toBe('https://api.nitrite.local');
-    expect(body.get('scope')).toBe('tin');
-    expect(body.get('client_secret')).toBeNull();
-    expect(init.signal).toBeDefined();
+    body.get('grant_type')!.should.equal('client_credentials');
+    body.get('resource')!.should.equal('https://api.nitrite.local');
+    body.get('scope')!.should.equal('tin');
+    (body.get('client_secret') === null).should.be.true();
+    (init.signal !== undefined).should.be.true();
   });
 
-  test('omits empty resource and defaults scope to tin', async () => {
+  test('defaults scope to tin and always sends the resource audience', async () => {
+    // Arrange
     let body = new URLSearchParams();
-    const a = new LogtoAuth({ ...cfg, resource: '', scopes: '' }, async (_u, i) => {
+    const a = new LogtoAuth({ ...cfg, scopes: '' }, async (_u, i) => {
       body = new URLSearchParams(i.body as string);
       return ok('t');
     });
+
+    // Act
     await a.Token();
-    expect(body.has('resource')).toBe(false);
-    expect(body.get('scope')).toBe('tin');
+
+    // Assert
+    body.get('resource')!.should.equal('https://api.nitrite.local');
+    body.get('scope')!.should.equal('tin');
   });
 
   test('caches until skew before expiry then refreshes', async () => {
+    // Arrange
     let n = 0;
     let now = 1_000_000;
     const a = new LogtoAuth(
@@ -57,31 +86,76 @@ describe('LogtoAuth', () => {
       async () => ok(`tok${++n}`, 100),
       () => now,
     );
-    expect(await a.Token()).toBe('tok1');
-    expect(await a.Token()).toBe('tok1');
-    expect(n).toBe(1);
+
+    // Act
+    const first = await a.Token();
+    const second = await a.Token();
+    const callsWhileFresh = n;
     now += 75_000; // inside 30s skew of 100s expiry
-    expect(await a.Token()).toBe('tok2');
-    expect(n).toBe(2);
+    const third = await a.Token();
+
+    // Assert
+    first.should.equal('tok1');
+    second.should.equal('tok1');
+    callsWhileFresh.should.equal(1);
+    third.should.equal('tok2');
+    n.should.equal(2);
   });
 
   test('concurrent callers share one request', async () => {
+    // Arrange
     let n = 0;
+    const gate = deferred();
     const a = new LogtoAuth(cfg, async () => {
       n++;
-      await new Promise(r => setTimeout(r, 30));
-      return ok('tok');
+      return gate.promise;
     });
-    const r = await Promise.all(Array.from({ length: 25 }, () => a.Token()));
-    expect(new Set(r)).toEqual(new Set(['tok']));
-    expect(n).toBe(1);
+
+    // Act: all callers register before the fake endpoint answers
+    const pending = Array.from({ length: 25 }, () => a.Token());
+    gate.release(ok('tok'));
+    const r = await Promise.all(pending);
+
+    // Assert
+    new Set(r).should.eql(new Set(['tok']));
+    n.should.equal(1);
   });
 
   test('failure is not cached and recovers', async () => {
+    // Arrange
     let n = 0;
     const a = new LogtoAuth(cfg, async () => (++n === 1 ? new Response('', { status: 503 }) : ok('ok')));
-    await expect(a.Token()).rejects.toThrow('status 503');
-    expect(await a.Token()).toBe('ok');
+
+    // Act
+    const e = await errOf(a);
+    const recovered = await a.Token();
+
+    // Assert
+    e!.message.should.containEql('status 503');
+    recovered.should.equal('ok');
+  });
+
+  test('uses an injected token cache', async () => {
+    // Arrange
+    const cache = new InMemoryTokenCache();
+    cache.put('preset', 10_000);
+    let called = false;
+    const a = new LogtoAuth(
+      cfg,
+      async () => {
+        called = true;
+        return ok('x');
+      },
+      () => 0,
+      cache,
+    );
+
+    // Act
+    const token = await a.Token();
+
+    // Assert
+    token.should.equal('preset');
+    called.should.be.false();
   });
 
   const bad: Record<string, () => Response> = {
@@ -95,110 +169,140 @@ describe('LogtoAuth', () => {
   };
   for (const [name, mk] of Object.entries(bad)) {
     test(`error never leaks secret: ${name}`, async () => {
+      // Arrange
       const a = new LogtoAuth(cfg, async () => mk());
-      const e = await a.Token().then(
-        () => undefined,
-        (x: Error) => x,
-      );
-      expect(e).toBeDefined();
-      expect(e!.message).not.toContain(SECRET);
+
+      // Act
+      const e = await errOf(a);
+
+      // Assert
+      (e !== undefined).should.be.true();
+      e!.message.should.not.containEql(SECRET);
     });
   }
 
   test('network error / timeout is sanitized', async () => {
+    // Arrange
     const a = new LogtoAuth({ ...cfg, timeoutSeconds: 0.05 }, (u, i) => {
       return new Promise((_res, rej) => {
         i.signal!.addEventListener('abort', () => rej(new Error(`boom ${u} ${SECRET}`)));
       });
     });
-    const e = await a.Token().then(
-      () => undefined,
-      (x: Error) => x,
-    );
-    expect(e).toBeDefined();
-    expect(e!.message).not.toContain(SECRET);
-    expect(e!.message).not.toContain('localhost');
+
+    // Act
+    const e = await errOf(a);
+
+    // Assert
+    (e !== undefined).should.be.true();
+    e!.message.should.not.containEql(SECRET);
+    e!.message.should.not.containEql('localhost');
   });
 
-  test('requires endpoint and credentials', () => {
-    expect(() => new LogtoAuth({ ...cfg, tokenEndpoint: '' })).toThrow();
-    expect(() => new LogtoAuth({ ...cfg, clientSecret: '' })).toThrow();
-    expect(() => new LogtoAuth({ ...cfg, clientId: '' })).toThrow();
+  test('requires endpoint, credentials and the Zinc audience resource', () => {
+    // Arrange / Act / Assert
+    (() => new LogtoAuth({ ...cfg, tokenEndpoint: '' })).should.throw();
+    (() => new LogtoAuth({ ...cfg, clientSecret: '' })).should.throw();
+    (() => new LogtoAuth({ ...cfg, clientId: '' })).should.throw();
+    (() => new LogtoAuth({ ...cfg, resource: '' })).should.throw(/resource/);
+    (() => new LogtoAuth({ ...cfg, resource: '   ' })).should.throw(/resource/);
+    (() => new LogtoAuth({ ...cfg, resource: undefined as unknown as string })).should.throw(/resource/);
   });
 });
 
 describe('applyAuthEnv', () => {
   test('overlays NITRITE_AUTH__* and ignores empties', () => {
-    const out = applyAuthEnv(cfg, {
+    // Arrange
+    const env = {
       NITRITE_AUTH__CLIENT_ID: 'x',
       NITRITE_AUTH__CLIENT_SECRET: 'y',
       NITRITE_AUTH__TOKEN_ENDPOINT: '',
       NITRITE_AUTH__TIMEOUT_SECONDS: '7',
       NITRITE_AUTH__SCOPES: 'a b',
-    });
-    expect(out.clientId).toBe('x');
-    expect(out.clientSecret).toBe('y');
-    expect(out.tokenEndpoint).toBe(cfg.tokenEndpoint);
-    expect(out.timeoutSeconds).toBe(7);
-    expect(out.scopes).toBe('a b');
+      NITRITE_AUTH__RESOURCE: 'https://api.example.test',
+    };
+
+    // Act
+    const out = applyAuthEnv(cfg, env);
+
+    // Assert
+    out.clientId.should.equal('x');
+    out.clientSecret.should.equal('y');
+    out.tokenEndpoint.should.equal(cfg.tokenEndpoint);
+    out.timeoutSeconds!.should.equal(7);
+    out.scopes!.should.equal('a b');
+    out.resource.should.equal('https://api.example.test');
   });
 });
 
 describe('LogtoAuth scopes', () => {
   test('sends scope only when configured', async () => {
+    // Arrange
     let body = new URLSearchParams();
     const a = new LogtoAuth({ ...cfg, scopes: ' read:x write:y ' }, async (_u, i) => {
       body = new URLSearchParams(i.body as string);
       return ok('t');
     });
+
+    // Act
     await a.Token();
-    expect(body.get('scope')).toBe('read:x write:y');
+
+    // Assert
+    body.get('scope')!.should.equal('read:x write:y');
   });
 });
 
 describe('LogtoAuth response-reflects-secret and timing', () => {
-  const errOf = async (a: LogtoAuth) =>
-    a.Token().then(
-      () => undefined,
-      (x: Error) => x,
-    );
-
   test('secret in OAuth error / error_description / token_type is never surfaced', async () => {
-    for (const mk of [
+    // Arrange
+    const makers = [
       () => new Response(JSON.stringify({ error: SECRET, error_description: SECRET }), { status: 400 }),
       () => new Response(JSON.stringify({ error: 'invalid_client', error_description: SECRET }), { status: 401 }),
       () => new Response(JSON.stringify({ access_token: 't', token_type: SECRET, expires_in: 60 }), { status: 200 }),
-    ]) {
+    ];
+
+    for (const mk of makers) {
+      // Act
       const e = await errOf(new LogtoAuth(cfg, async () => mk()));
-      expect(e).toBeDefined();
-      expect(e!.message).not.toContain(SECRET);
+
+      // Assert
+      (e !== undefined).should.be.true();
+      e!.message.should.not.containEql(SECRET);
     }
   });
 
   test('allowlisted OAuth error code is kept, unknown dropped', async () => {
-    const e1 = await errOf(
-      new LogtoAuth(cfg, async () => new Response(JSON.stringify({ error: 'invalid_client' }), { status: 401 })),
-    );
-    expect(e1!.message).toBe('logto token endpoint returned status 401 (invalid_client)');
-    const e2 = await errOf(
-      new LogtoAuth(cfg, async () => new Response(JSON.stringify({ error: 'weird' }), { status: 400 })),
-    );
-    expect(e2!.message).toBe('logto token endpoint returned status 400');
+    // Arrange
+    const known = new LogtoAuth(cfg, async () => new Response(JSON.stringify({ error: 'invalid_client' }), { status: 401 }));
+    const unknown = new LogtoAuth(cfg, async () => new Response(JSON.stringify({ error: 'weird' }), { status: 400 }));
+
+    // Act
+    const e1 = await errOf(known);
+    const e2 = await errOf(unknown);
+
+    // Assert
+    e1!.message.should.equal('logto token endpoint returned status 401 (invalid_client)');
+    e2!.message.should.equal('logto token endpoint returned status 400');
   });
 
   test('body read failure is a sanitized request error, not a validation error', async () => {
+    // Arrange
     const a = new LogtoAuth(cfg, async () => {
       const r = new Response('x');
       (r as any).text = () => Promise.reject(new Error(`reset ${SECRET}`));
       return r;
     });
+
+    // Act
     const e = await errOf(a);
-    expect(e!.message).toContain('logto token request failed');
-    expect(e!.message).not.toContain(SECRET);
-    expect(e!.message).not.toContain('no access_token');
+
+    // Assert
+    e!.message.should.containEql('logto token request failed');
+    e!.message.should.not.containEql(SECRET);
+    e!.message.should.not.containEql('no access_token');
   });
 
   test('expiry is measured from request start, not response arrival', async () => {
+    // Arrange
     let now = 0;
     let n = 0;
     const a = new LogtoAuth(
@@ -209,8 +313,13 @@ describe('LogtoAuth response-reflects-secret and timing', () => {
       },
       () => now,
     );
+
+    // Act
     await a.Token();
     now += 1_000; // t=46s: start-based expiry is 60-30=30s => already stale
-    expect(await a.Token()).toBe('tok2');
+    const second = await a.Token();
+
+    // Assert
+    second.should.equal('tok2');
   });
 });

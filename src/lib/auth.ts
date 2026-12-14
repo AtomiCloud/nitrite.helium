@@ -1,5 +1,6 @@
 import type { Auth } from './interfaces.ts';
 import type { LogtoConfig } from '../config/auth/logto.config.ts';
+import { InMemoryTokenCache, type TokenCache } from './token_cache.ts';
 
 const SKEW_MS = 30_000;
 const DEFAULT_TIMEOUT_S = 10;
@@ -17,36 +18,32 @@ type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
 /**
  * OAuth2 client_credentials against Logto: Basic client auth, `resource` + `scope`.
- * Token is cached until 30s before expiry; concurrent callers share one in-flight
- * request; failures are not cached. Errors never contain the secret or token.
+ * Token caching and single-flight live in the injected TokenCache (cached until 30s before
+ * expiry; failures are not cached). Errors never contain the secret or token.
  */
 class LogtoAuth implements Auth {
-  #token?: string;
-  #expMs = 0;
-  #inflight?: Promise<string>;
-
   constructor(
     private readonly config: LogtoConfig,
     private readonly fetchFn: Fetch = (u, i) => fetch(u, i),
     private readonly now: () => number = () => Date.now(),
+    private readonly cache: TokenCache = new InMemoryTokenCache(),
   ) {
     if (!config.tokenEndpoint) throw new Error('auth.logto.tokenEndpoint is required');
     if (!config.clientId || !config.clientSecret) throw new Error('auth.logto.clientId and clientSecret are required');
+    if (!config.resource?.trim()) throw new Error('auth.logto.resource (the Zinc API audience) is required');
   }
 
   async Token(): Promise<string> {
-    if (this.#token && this.now() < this.#expMs) return this.#token;
-    this.#inflight ??= this.refresh().finally(() => {
-      this.#inflight = undefined;
-    });
-    return this.#inflight;
+    const hit = this.cache.get(this.now());
+    if (hit) return hit;
+    return this.cache.coalesce(() => this.refresh());
   }
 
   private async refresh(): Promise<string> {
     const c = this.config;
     const body = new URLSearchParams({ grant_type: 'client_credentials' });
     body.set('scope', c.scopes?.trim() || DEFAULT_SCOPE);
-    if (c.resource) body.set('resource', c.resource);
+    body.set('resource', c.resource.trim());
     const basic = Buffer.from(`${encodeURIComponent(c.clientId)}:${encodeURIComponent(c.clientSecret)}`).toString(
       'base64',
     );
@@ -92,8 +89,7 @@ class LogtoAuth implements Auth {
       throw new Error('logto token response has unsupported token_type');
     if (!Number.isFinite(ttl) || ttl <= 0) throw new Error('logto token response has no valid expires_in');
 
-    this.#token = token;
-    this.#expMs = issuedAtMs + ttl * 1000 - SKEW_MS;
+    this.cache.put(token, issuedAtMs + ttl * 1000 - SKEW_MS);
     return token;
   }
 }

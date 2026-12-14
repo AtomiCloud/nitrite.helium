@@ -40,10 +40,6 @@ tasks:
     cmds:
       - task: util:latest-oci
         vars:
-          NAME: bromine
-          OCI: ghcr.io/atomicloud/sulfoxide.bromine/sulfoxide-bromine
-      - task: util:latest-oci
-        vars:
           NAME: zinc
           OCI: ghcr.io/atomicloud/nitrite.zinc/root-chart
 

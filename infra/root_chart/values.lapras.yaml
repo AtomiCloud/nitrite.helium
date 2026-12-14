@@ -1,10 +1,14 @@
 serviceTree:
   landscape: &landscape lapras
+  # -- local k3d cluster (infra/k3d.lapras.yaml); resources are named {l}-{c}-{p}-{s}-{m}
+  cluster: &cluster lapras
 
-bromine:
-  enable: true
-  serviceTree:
-    landscape: *landscape
+# Local fixture injection: no platform SecretStore exists on the local cluster, so no
+# ExternalSecret is rendered. Create the folder Secrets out of band from a gitignored env file,
+# with folder-prefixed keys (see docs/AUTH.md "Local fixture secrets").
+secrets:
+  enabled: false
+
 zinc:
   enable: true
   serviceTree:
@@ -59,26 +63,26 @@ zinc:
 
 scheduler:
   schedule: '02 12 * * *'
-  fullnameOverride: 'helium-scheduler'
   image:
     repository: nitrite-helium-scheduler
   serviceTree:
     landscape: *landscape
+    cluster: *cluster
 
 refunder:
   schedule: '0 10-23 * * *'
   timezone: 'Asia/Singapore'
-  fullnameOverride: 'helium-refunder'
   image:
     repository: nitrite-helium-refunder
   serviceTree:
     landscape: *landscape
+    cluster: *cluster
 
 reverter:
   schedule: '*/5 * * * *'
   timeZone: 'Asia/Singapore'
-  fullnameOverride: 'helium-reverter'
   image:
     repository: nitrite-helium-reverter
   serviceTree:
     landscape: *landscape
+    cluster: *cluster

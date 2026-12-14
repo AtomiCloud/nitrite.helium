@@ -43,10 +43,24 @@ Regenerate config schemas with `pls generate:config:schema` (then copy to both c
 ## Deployment wiring
 
 `infra/cron_chart` renders optional `secretKeyRef` env for all six `NITRITE_AUTH__*` variables
-(values `logtoAuth.{enabled,secretName,keys}`; secret defaults to `envFromSecret`, the ExternalSecret-synced
-helium secret). The tin poller creates helium Jobs with the same refs (`poller.pollee.authSecretRef`).
-Required secret keys: `NITRITE_AUTH__CLIENT_ID`, `NITRITE_AUTH__CLIENT_SECRET`. Nothing secret
-is written to the chart.
+(values `logtoAuth.{enabled,secretName,keys}`; the pod env keeps the `NITRITE_AUTH__*` names the app reads).
+`infra/root_chart` declares one ExternalSecret per folder against the platform SecretStore (Carbon renders it;
+this chart no longer provisions a store): `/helium` becomes Secret `helium` with keys `HELIUM_<KEY>`, and each
+enabled job folder `/helium/<module>` becomes Secret `helium-<module>` with keys `HELIUM_<MODULE>_<KEY>`.
+So the Logto keys are stored in Infisical as `/helium/NITRITE_AUTH__CLIENT_ID` and materialize as
+`HELIUM_NITRITE_AUTH__CLIENT_ID`. Job-folder keys the app needs under another name are mapped with the
+cron chart's `secretEnv` (`ENV_NAME: {secret, key}`). The tin poller creates helium Jobs with the same refs
+(`poller.pollee.authSecretRef`), so its key names must be the prefixed ones too.
+Nothing secret is written to the chart.
+
+### Local fixture secrets
+
+`values.lapras.yaml` sets `secrets.enabled: false` (no platform store on the local k3d cluster). Create the
+Secret out of band from a gitignored env file, using the prefixed key names:
+
+```bash
+kubectl -n <ns> create secret generic helium --from-env-file=.env.local-helium   # HELIUM_NITRITE_AUTH__CLIENT_ID=...
+```
 
 ## Live check (local only)
 

@@ -19,11 +19,6 @@ securityContext: &securityContext
     drop:
       - ALL
 
-bromine:
-  enable: true
-  serviceTree:
-    landscape: *landscape
-
 fullnameOverride: 'helium-pollee'
 
 zinc:

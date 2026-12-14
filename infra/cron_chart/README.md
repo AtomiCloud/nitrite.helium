@@ -28,6 +28,9 @@ A Chart to deploy Bun Cronjob
 | nodeSelector | object | `{}` |  |
 | podAnnotations | object | `{}` |  |
 | podSecurityContext | object | `{}` |  |
+| preStopSleepSeconds | int | `3` | preStop sleep before SIGTERM (cache-and-drain.md section 2) |
+| secretEnv | object | `{}` | Extra env from Secret keys: ENV_NAME: {secret, key} |
+| terminationGracePeriodSeconds | int | `18` | Pod grace period (cache-and-drain.md section 2) |
 | resources | object | `{}` |  |
 | restartPolicy | string | `"Never"` |  |
 | schedule | string | `"@midnight"` |  |
@@ -35,6 +38,7 @@ A Chart to deploy Bun Cronjob
 | serviceAccount.annotations | object | `{}` |  |
 | serviceAccount.create | bool | `false` |  |
 | serviceAccount.name | string | `""` |  |
+| serviceTree.cluster | string | unset | Optional; with it (and no fullnameOverride) resources are named {l}-{c}-{p}-{s}-{m} |
 | serviceTree.landscape | string | `"lapras"` |  |
 | serviceTree.module | string | `"scheduler"` |  |
 | serviceTree.platform | string | `"nitrite"` |  |

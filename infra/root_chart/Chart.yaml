@@ -7,11 +7,6 @@ version: 0.1.0
 appVersion: '1.16.0'
 
 dependencies:
-  - name: sulfoxide-bromine
-    version: 1.8.0
-    condition: bromine.enable
-    alias: bromine
-    repository: oci://ghcr.io/atomicloud/sulfoxide.bromine
   - name: root-chart
     version: 1.26.0
     condition: zinc.enable

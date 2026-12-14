@@ -29,9 +29,12 @@ spec:
           {{- with .Values.podAnnotations }}
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          labels: {{- include "bun-cron-chart.labels" . | nindent 12 }}
+          labels:
+            {{- include "bun-cron-chart.labels" . | nindent 12 }}
+            {{- include "bun-cron-chart.originLabels" . | nindent 12 }}
         spec:
           restartPolicy: "{{ .Values.restartPolicy }}"
+          terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
           {{- with .Values.imagePullSecrets }}
           imagePullSecrets:
             {{- toYaml . | nindent 12 }}
@@ -51,10 +54,24 @@ spec:
               securityContext: {{- toYaml .Values.securityContext | nindent 16 }}
               image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
               imagePullPolicy: {{ .Values.image.pullPolicy }}
+              {{- if .Values.preStopSleepSeconds }}
+              lifecycle:
+                preStop:
+                  exec:
+                    command: ['sleep', '{{ .Values.preStopSleepSeconds }}']
+              {{- end }}
               env:
                 - name: LANDSCAPE
                   value: {{ .Values.serviceTree.landscape }}
+                {{- include "bun-cron-chart.originEnv" . | nindent 16 }}
                 {{- include "bun-cron-chart.logtoEnv" . | nindent 16 }}
+                {{- range $name, $ref := .Values.secretEnv }}
+                - name: {{ $name }}
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ $ref.secret | quote }}
+                      key: {{ $ref.key | quote }}
+                {{- end }}
               volumeMounts:
                 - mountPath: "{{ .Values.configMountPath }}/{{ .Values.serviceTree.landscape }}.config.yaml"
                   name: config-volume

@@ -1,7 +1,4 @@
 dependencies:
-- name: sulfoxide-bromine
-  repository: oci://ghcr.io/atomicloud/sulfoxide.bromine
-  version: 1.8.0
 - name: root-chart
   repository: oci://ghcr.io/atomicloud/nitrite.zinc
   version: 1.26.0

@@ -54,9 +54,9 @@ describe('Checker', () => {
   test('restarts from the last stored date that has trains', async () => {
     // Arrange
     const today = z.today();
-    const d1 = z.to(z.addDays(today, 1));
-    const d2 = z.to(z.addDays(today, 2));
-    const d3 = z.to(z.addDays(today, 3));
+    const d1 = today.addDays(1).zinc();
+    const d2 = today.addDays(2).zinc();
+    const d3 = today.addDays(3).zinc();
     const checker = new Checker(
       port({
         Latest: () => Ok(d3),

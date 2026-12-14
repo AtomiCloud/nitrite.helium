@@ -1,3 +1,4 @@
+import { isFixtureHost } from '../../util/hosts.ts';
 import { IsNotEmpty, IsNumber, IsOptional, IsString, IsUrl } from 'class-validator';
 
 export class LogtoConfig {
@@ -26,6 +27,9 @@ export class LogtoConfig {
 }
 
 // Overlay shared NITRITE_AUTH__* env (same names as tin). Empty values ignored.
+export const MAX_TIMEOUT_S = 300;
+const validTimeout = (t: number): boolean => Number.isFinite(t) && t > 0 && t <= MAX_TIMEOUT_S;
+
 export const applyAuthEnv = (c: LogtoConfig, env: Record<string, string | undefined> = process.env): LogtoConfig => {
   const v = (k: string) => env[`NITRITE_AUTH__${k}`] || undefined;
   const out = { ...c };
@@ -34,18 +38,15 @@ export const applyAuthEnv = (c: LogtoConfig, env: Record<string, string | undefi
   out.clientSecret = v('CLIENT_SECRET') ?? c.clientSecret;
   out.resource = v('RESOURCE') ?? c.resource;
   out.scopes = v('SCOPES') ?? c.scopes;
-  const t = Number(v('TIMEOUT_SECONDS'));
-  if (v('TIMEOUT_SECONDS') && Number.isFinite(t) && t > 0) out.timeoutSeconds = t;
+  const raw = v('TIMEOUT_SECONDS');
+  if (raw !== undefined) {
+    // explicitly supplied: a malformed value is an error, never a silent fallback
+    const t = /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : Number.NaN;
+    if (!validTimeout(t)) throw new Error(`NITRITE_AUTH__TIMEOUT_SECONDS must be a number in (0, ${MAX_TIMEOUT_S}]`);
+    out.timeoutSeconds = t;
+  }
   return out;
 };
-
-const isLocalHost = (h: string): boolean =>
-  h === 'localhost' ||
-  h === '127.0.0.1' ||
-  h === '[::1]' ||
-  h.endsWith('.local') ||
-  h.endsWith('.lvh.me') ||
-  !h.includes('.'); // single-label in-cluster service name
 
 /**
  * Validate the FINAL M2M binding (after the NITRITE_AUTH__* env overlay), before any network use.
@@ -56,12 +57,14 @@ export const validateLogtoBinding = (c: LogtoConfig): string[] => {
   try {
     const u = new URL(c.tokenEndpoint);
     if (u.protocol !== 'https:' && u.protocol !== 'http:') problems.push('auth.logto.tokenEndpoint must be http(s)');
-    else if (u.protocol === 'http:' && !isLocalHost(u.hostname))
+    else if (u.protocol === 'http:' && !isFixtureHost(u.hostname))
       problems.push('auth.logto.tokenEndpoint must be https outside local hosts');
     if (u.username || u.password) problems.push('auth.logto.tokenEndpoint must not contain credentials');
   } catch {
     problems.push('auth.logto.tokenEndpoint must be an absolute URL');
   }
+  if (c.timeoutSeconds !== undefined && !validTimeout(c.timeoutSeconds))
+    problems.push(`auth.logto.timeoutSeconds must be a number in (0, ${MAX_TIMEOUT_S}]`);
   if (!c.clientId?.trim() || !c.clientSecret?.trim())
     problems.push('auth.logto.clientId and clientSecret are required');
   try {

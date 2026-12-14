@@ -5,7 +5,7 @@ import {
   type ValidationArguments,
   type ValidatorConstraintInterface,
 } from 'class-validator';
-import { LOCAL_LANDSCAPE } from '../lib/effect_policy.ts';
+import { isLocalLandscape } from '../lib/effect_policy.ts';
 
 /**
  * The error portal's public origin (diene-corpus concepts/errors-and-problems.md §3): `https://host[:port]`,
@@ -19,7 +19,8 @@ class PortalOrigin implements ValidatorConstraintInterface {
     if (!/^https?:\/\/[^\s/?#]+$/i.test(v)) return false; // origin only: no path (not even "/"), query or fragment
     try {
       const u = new URL(v);
-      return u.host !== '' && u.username === '' && u.password === '' && !v.includes('@');
+      // canonical form only: the input must equal the URL's own origin (lowercase host, no default port, no userinfo)
+      return u.host !== '' && u.username === '' && u.password === '' && u.origin === v;
     } catch {
       return false;
     }
@@ -46,10 +47,10 @@ export class PortalSchemeForLandscape implements ValidatorConstraintInterface {
     const url = (v as ErrorPortalConfig | undefined)?.url;
     if (typeof url !== 'string' || !/^http:/i.test(url)) return true; // https (or invalid: reported elsewhere)
     const landscape = (args.object as { app?: { landscape?: string } }).app?.landscape;
-    return landscape === LOCAL_LANDSCAPE;
+    return landscape !== undefined && isLocalLandscape(landscape);
   }
 
   defaultMessage(): string {
-    return `errorPortal.url must be https:// outside the local landscape '${LOCAL_LANDSCAPE}'`;
+    return 'errorPortal.url must be https:// outside the local landscapes (lapras, tauros)';
   }
 }

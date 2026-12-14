@@ -16,12 +16,12 @@ surfaces:
 | ------------------------------- | ----- | ----------------------------------------------------------------------------------- |
 | `terminationGracePeriodSeconds` | 18    | The pod has 18 seconds after SIGTERM to finish its batch and close Redis/telemetry. |
 | `preStopSleepSeconds`           | 3     | `preStop: sleep 3` before SIGTERM.                                                  |
-| `readinessProbe`                | exec  | `test -r <configMountPath>/<landscape>.config.yaml`: the merged config is mounted.  |
+| `readinessProbe`                | exec  | `test -f <readyFile>`: the app writes it after the merged config validated, removes it when a stop begins. |
 | `livenessProbe`                 | exec  | `test -r /proc/1/status`: a cheap process-table check.                              |
 
 ## Why the probes look like this
 
-A CronJob pod serves no traffic, so "ready" cannot mean "accepting requests". The one precondition a run cannot start without is its mounted landscape config, so that is what readiness checks. Liveness is deliberately shallow: it does not judge progress, because killing a healthy long run is worse than waiting. A hung run is bounded by `activeDeadlineSeconds` instead (900 for the scheduler job). Both probes can be switched off per job with `readinessProbe.enabled` and `livenessProbe.enabled`.
+A CronJob pod serves no traffic, so "ready" cannot mean "accepting requests". Readiness is a marker file on a pod-local volume: the app writes it only after the merged landscape config loaded and validated, and removes it the moment SIGTERM arrives, so a draining pod reports unready. Liveness is deliberately shallow: it does not judge progress, because killing a healthy long run is worse than waiting. A hung run is bounded by `activeDeadlineSeconds` instead (900 for the scheduler job). Both probes can be switched off per job with `readinessProbe.enabled` and `livenessProbe.enabled`.
 
 ## Why surge settings are not applicable
 

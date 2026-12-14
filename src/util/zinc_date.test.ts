@@ -36,15 +36,15 @@ describe('ZincDate', () => {
     z.to(today).should.equal('15-12-2026');
   });
 
-  test('addDays, daysBetween and endOfMonthAfter are calendar arithmetic', () => {
+  test('PlainDate arithmetic is calendar arithmetic', () => {
     // Arrange
     const d = z.from('30-12-2026');
 
     // Act / Assert
-    z.to(z.addDays(d, 3)).should.equal('02-01-2027');
-    z.daysBetween(d, z.from('02-01-2027')).should.equal(3);
-    z.to(z.endOfMonthAfter(z.from('14-12-2026'), 5)).should.equal('31-05-2027');
-    z.to(z.endOfMonthAfter(z.from('31-08-2027'), 6)).should.equal('29-02-2028');
+    d.addDays(3).zinc().should.equal('02-01-2027');
+    d.daysUntil(z.from('02-01-2027')).should.equal(3);
+    z.from('14-12-2026').endOfMonthAfter(5).zinc().should.equal('31-05-2027');
+    z.from('31-08-2027').endOfMonthAfter(6).zinc().should.equal('29-02-2028');
   });
 });
 

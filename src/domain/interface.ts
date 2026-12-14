@@ -1,3 +1,4 @@
+import type { PlainDate } from '../util/plain_date.ts';
 import type { SearchResult } from './search_result.ts';
 
 interface TrainSchedule {
@@ -11,7 +12,7 @@ interface TrainSchedule {
 type From = 'JToW' | 'WToJ';
 
 interface IScheduleSearcher {
-  Search(from: From, date: Date): Promise<SearchResult<TrainSchedule[]>>;
+  Search(from: From, date: PlainDate): Promise<SearchResult<TrainSchedule[]>>;
 }
 
 interface IFixedScheduleSearcher {

@@ -1,3 +1,4 @@
+import type { PlainDate } from '../util/plain_date.ts';
 import type { Logger } from 'pino';
 import type Redis from 'ioredis';
 import type { From, IScheduleSearcher } from '../domain/interface.ts';
@@ -25,7 +26,7 @@ class Poller {
   async Poll(
     searcher: IScheduleSearcher,
     label: string,
-    d: Date,
+    d: PlainDate,
     from: From,
     startTime: number,
     durationMs: number,

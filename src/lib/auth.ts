@@ -3,6 +3,7 @@ import { type LogtoConfig, validateLogtoBinding } from '../config/auth/logto.con
 import { InMemoryTokenCache, type TokenCache } from './token_cache.ts';
 
 const SKEW_MS = 30_000;
+const MAX_TTL_S = 86_400;
 const DEFAULT_TIMEOUT_S = 10;
 const DEFAULT_SCOPE = 'tin';
 const OAUTH_ERROR_CODES = new Set([
@@ -85,11 +86,12 @@ class LogtoAuth implements Auth {
       throw new Error(`logto token endpoint returned status ${res.status}${err ? ` (${err})` : ''}`);
     }
     const token = json.access_token;
-    const ttl = Number(json.expires_in);
+    const ttl = json.expires_in;
     if (typeof token !== 'string' || !token) throw new Error('logto token response has no access_token');
     if (typeof json.token_type === 'string' && json.token_type.toLowerCase() !== 'bearer')
       throw new Error('logto token response has unsupported token_type');
-    if (!Number.isFinite(ttl) || ttl <= 0) throw new Error('logto token response has no valid expires_in');
+    if (typeof ttl !== 'number' || !Number.isFinite(ttl) || ttl <= 0 || ttl > MAX_TTL_S)
+      throw new Error('logto token response has no valid expires_in');
 
     this.cache.put(token, issuedAtMs + ttl * 1000 - SKEW_MS);
     return token;

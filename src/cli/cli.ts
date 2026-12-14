@@ -1,3 +1,4 @@
+import type { PlainDate } from '../util/plain_date.ts';
 import { program } from 'commander';
 import type { Logger } from 'pino';
 import { trace } from '@opentelemetry/api';
@@ -14,6 +15,7 @@ import type { Authenticator } from '../lib/authenticator.ts';
 import type { From, StreamSpec } from '../domain/interface.ts';
 import type { Lifecycle } from '../system/lifecycle.ts';
 import { EffectPolicy } from '../lib/effect_policy.ts';
+import { KTMB_API_URL, KTMB_APP_URL } from '../domain/mobile_search_core.ts';
 import type { JobOutcome } from '../lib/outcome.ts';
 
 /** Thrown after `err()` has scheduled the (cleanup-routed) nonzero exit, to stop the command. */
@@ -47,7 +49,12 @@ class Cli {
   }
 
   private get policy(): EffectPolicy {
-    return new EffectPolicy(this.cfg.app.landscape, this.cfg.app.allowLocalEffects ?? false);
+    const s = this.cfg.app.searcher;
+    return new EffectPolicy(this.cfg.app.landscape, this.cfg.app.allowLocalEffects ?? false, [
+      `${this.cfg.zinc.scheme}://${this.cfg.zinc.domain}`,
+      s.apiUrl ?? KTMB_API_URL,
+      s.appUrl ?? KTMB_APP_URL,
+    ]);
   }
 
   private requireEffects(action: string): void {
@@ -61,7 +68,7 @@ class Cli {
   }
 
   // -d targets: array of {date, from}. The "what to poll".
-  private parseTargets(raw: string): { d: Date; from: From }[] {
+  private parseTargets(raw: string): { d: PlainDate; from: From }[] {
     let source: unknown;
     try {
       source = JSON.parse(raw);

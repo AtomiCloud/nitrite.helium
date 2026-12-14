@@ -1,3 +1,4 @@
+import type { PlainDate } from '../../util/plain_date.ts';
 import type { SearchCore } from '../search_core.ts';
 import type { MobileSearchCore } from '../mobile_search_core.ts';
 import type { From, IFixedScheduleSearcher, IScheduleSearcher, StreamSpec } from '../interface.ts';
@@ -37,7 +38,7 @@ class SearcherBuilder {
     );
   }
 
-  async BuildFixed(from: From, d: Date): Promise<SearchResult<IFixedScheduleSearcher>> {
+  async BuildFixed(from: From, d: PlainDate): Promise<SearchResult<IFixedScheduleSearcher>> {
     const netProxy = this.searchCore.proxy;
     const session = this.searchCore.newSession();
     return andThen(this.searchCore.mainKTMBPage(netProxy, false, session), main =>

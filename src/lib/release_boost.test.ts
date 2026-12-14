@@ -1,10 +1,10 @@
+import { PlainDate } from '../util/plain_date.ts';
 import { describe, expect, test } from 'bun:test';
 import { activeReleases, dateRange, mergeBoost, releaseProblem } from './release_boost.ts';
 import { newlyReleased } from './updater.ts';
 import { hasTrains } from './checker.ts';
 
-const toZinc = (d: Date) =>
-  `${String(d.getUTCDate()).padStart(2, '0')}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${d.getUTCFullYear()}`;
+const toZinc = (d: PlainDate) => d.zinc();
 
 describe('mergeBoost', () => {
   test('adds dates until the given time and drops expired ones', () => {
@@ -45,13 +45,13 @@ describe('scheduled releases', () => {
 describe('newlyReleased', () => {
   test('only dates with trains that were not open before', () => {
     const r = [
-      { date: new Date('2026-12-31T00:00:00Z'), jToW: ['05:00:00'], wToJ: [] },
+      { date: PlainDate.of(2026, 12, 31)!, jToW: ['05:00:00'], wToJ: [] },
       {
-        date: new Date('2027-01-01T00:00:00Z'),
+        date: PlainDate.of(2027, 1, 1)!,
         jToW: ['05:00:00'],
         wToJ: ['06:00:00'],
       },
-      { date: new Date('2027-01-02T00:00:00Z'), jToW: [], wToJ: [] },
+      { date: PlainDate.of(2027, 1, 2)!, jToW: [], wToJ: [] },
     ];
     expect(newlyReleased(r, new Set(['31-12-2026']), toZinc)).toEqual(['01-01-2027']);
   });

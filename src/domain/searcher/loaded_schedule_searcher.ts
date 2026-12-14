@@ -1,3 +1,4 @@
+import type { PlainDate } from '../../util/plain_date.ts';
 import { andThen, type SearchResult } from '../search_result.ts';
 import type { From, IScheduleSearcher, TrainSchedule } from '../interface.ts';
 import type { Fetcher, MainPageToken, SearchCore } from '../search_core.ts';
@@ -18,7 +19,7 @@ class LoadedScheduleSearcher implements IScheduleSearcher {
     private readonly session?: Fetcher,
   ) {}
 
-  async Search(from: From, date: Date): Promise<SearchResult<TrainSchedule[]>> {
+  async Search(from: From, date: PlainDate): Promise<SearchResult<TrainSchedule[]>> {
     const proxy = this.proxyOverride ?? (this.usePool ? this.searchCore.proxy : undefined);
     const p = this.searchCore.proxyKTMBPost(
       from,

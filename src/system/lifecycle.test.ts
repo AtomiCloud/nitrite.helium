@@ -65,7 +65,7 @@ describe('Lifecycle', () => {
 
     // Assert
     closed.should.be.true();
-    exits.should.eql([0]);
+    exits.should.eql([1]);
   });
 
   test('a hanging or failing closer is bounded and does not stop the others', async () => {
@@ -85,7 +85,7 @@ describe('Lifecycle', () => {
 
     // Assert
     flushed.should.be.true();
-    exits.should.eql([0]);
+    exits.should.eql([1]);
     logs.some(l => l.includes('redis did not close')).should.be.true();
     logs.some(l => l.includes('other failed to close')).should.be.true();
   });
@@ -141,5 +141,38 @@ describe('Lifecycle', () => {
     // Assert
     Object.keys(handlers).sort().should.eql(['SIGINT', 'SIGTERM']);
     exits.should.eql([0]);
+  });
+});
+
+describe('Lifecycle deadline and readiness', () => {
+  test('stop hooks (mark unready) run synchronously when a stop begins, before draining', async () => {
+    // Arrange
+    const { lc } = mk();
+    const events: string[] = [];
+    lc.onStop(() => events.push('unready'));
+    lc.track(Promise.resolve().then(() => events.push('work-done')));
+
+    // Act
+    const p = lc.shutdown();
+    events.push('after-call');
+    await p;
+
+    // Assert
+    events.slice(0, 2).should.eql(['unready', 'after-call']);
+  });
+
+  test('one overall deadline caps drain plus closers, and a timeout is not a clean exit', async () => {
+    // Arrange
+    const { lc, exits } = mk({ drainMs: 30, closeMs: 30, totalMs: 40 });
+    lc.track(new Promise<void>(() => {}));
+    lc.onClose('slow', () => new Promise<void>(() => {}));
+    const t0 = Date.now();
+
+    // Act
+    await lc.shutdown(0);
+
+    // Assert
+    (Date.now() - t0 < 120).should.be.true();
+    exits.should.eql([1]);
   });
 });

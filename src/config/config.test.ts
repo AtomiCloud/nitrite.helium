@@ -37,6 +37,9 @@ describe('errorPortal.url config', () => {
 
   for (const bad of [
     'https://errors.atomi.cloud/',
+    'HTTPS://errors.atomi.cloud',
+    'https://Errors.Atomi.Cloud',
+    'https://errors.atomi.cloud:443',
     'https://user:pw@errors.atomi.cloud',
     'https://errors.atomi.cloud/docs',
     'https://errors.atomi.cloud?x=1',
@@ -112,4 +115,28 @@ describe('landscape-aware validation of the merged config', () => {
       else process.env.ATOMI_KV__LIVE__ENDPOINTS__0 = saved;
     }
   });
+});
+
+describe('every shipped landscape overlay merges into a valid config', () => {
+  for (const dir of ['config/app', 'infra/cron_chart/app', 'infra/root_chart/app']) {
+    for (const landscape of ['lapras', 'tauros', 'pichu', 'pikachu', 'raichu']) {
+      test(`${dir}/${landscape}`, async () => {
+        // Arrange
+        Reflect.deleteProperty(process.env, 'ATOMI_ERROR_PORTAL__URL');
+        const loader = new ConfigLoader(
+          'ATOMI_',
+          '__',
+          [`${dir}/config.yaml`, `${dir}/${landscape}.config.yaml`],
+          RootConfig,
+        );
+
+        // Act
+        const cfg = await loader.load();
+
+        // Assert
+        cfg.app.landscape.should.equal(landscape);
+        cfg.errorPortal.url.should.startWith('https://');
+      });
+    }
+  }
 });

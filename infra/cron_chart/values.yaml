@@ -1,3 +1,5 @@
+# LPSM (landscape, platform, service, module). `cluster` is optional: when set (and no
+# fullnameOverride) every resource is named `{landscape}-{cluster}-{platform}-{service}-{module}`.
 serviceTree:
   landscape: lapras
   platform: nitrite
@@ -51,6 +53,16 @@ affinity: {}
 topologySpreadConstraints: {}
 
 restartPolicy: Never
+
+# -- Pod grace period (diene-corpus concepts/cache-and-drain.md section 2: 18 seconds)
+terminationGracePeriodSeconds: 18
+
+# -- preStop `sleep` before SIGTERM so endpoint/enrichment updates settle (cache-and-drain.md section 2: 3 seconds)
+preStopSleepSeconds: 3
+
+# -- Extra env from Secret keys: ENV_NAME: {secret: <name>, key: <key>}. Use it to map a
+# folder-prefixed key (HELIUM_X, from the ExternalSecret mapping) back to the env name the app reads.
+secretEnv: {}
 
 # -- Logto M2M auth wiring (NITRITE_AUTH__*). Referenced from a Secret, never inlined.
 # Non-secret defaults live in app/*.config.yaml (auth.logto.*).

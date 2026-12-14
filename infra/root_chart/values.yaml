@@ -5,25 +5,37 @@ serviceTree: &serviceTree
   module: pollee
   layer: '2'
 
-bromine:
-  serviceTree:
-    <<: *serviceTree
-  annotations:
-    argocd.argoproj.io/sync-wave: '1'
-  enable: true
-  # -- Store name to create
-  storeName: *service
-  # -- Secret of Secrets reference
-  rootSecret:
-    name: *service
-    # -- Infisical Token Reference
-    ref:
-      clientId: NITRITE_HELIUM_CLIENT_ID
-      clientSecret: NITRITE_HELIUM_CLIENT_SECRET
-
-  target: &target helium
-
 appSettings: {}
+
+# -- Folder-scoped secrets (diene-corpus concepts/secrets-chain.md). The platform SecretStore is
+# rendered by Carbon in the platform namespace; this chart does not provision any store.
+secrets:
+  # -- Render ExternalSecrets. false = local fixture injection (Secrets created out of band)
+  enabled: true
+  # -- Platform SecretStore (assumed to exist; the name is Carbon's and is a setting here)
+  store:
+    kind: SecretStore
+    name: nitrite
+  # -- Infisical folder of this service; each job adds /<service>/<module>
+  service: *service
+  # -- Job modules that get their own folder-scoped Secret (when not disabled)
+  modules:
+    - scheduler
+    - refunder
+    - reverter
+
+# -- Logto M2M wiring shared by every job. Reads the service-folder Secret, whose keys are
+# folder-prefixed (HELIUM_<KEY>); the pod env keeps the NITRITE_AUTH__* names the app reads.
+logtoAuth: &logtoAuth
+  enabled: true
+  secretName: *service
+  keys:
+    TOKEN_ENDPOINT: HELIUM_NITRITE_AUTH__TOKEN_ENDPOINT
+    CLIENT_ID: HELIUM_NITRITE_AUTH__CLIENT_ID
+    CLIENT_SECRET: HELIUM_NITRITE_AUTH__CLIENT_SECRET
+    RESOURCE: HELIUM_NITRITE_AUTH__RESOURCE
+    SCOPES: HELIUM_NITRITE_AUTH__SCOPES
+    TIMEOUT_SECONDS: HELIUM_NITRITE_AUTH__TIMEOUT_SECONDS
 
 zinc:
   api:
@@ -52,7 +64,8 @@ scheduler:
 
   restartPolicy: 'Never'
 
-  envFromSecret: *target
+  envFromSecret: ''
+  logtoAuth: *logtoAuth
 
 refunder:
   serviceTree:
@@ -69,7 +82,8 @@ refunder:
 
   restartPolicy: 'Never'
 
-  envFromSecret: *target
+  envFromSecret: ''
+  logtoAuth: *logtoAuth
 
 reverter:
   serviceTree:
@@ -86,4 +100,5 @@ reverter:
 
   restartPolicy: 'Never'
 
-  envFromSecret: *target
+  envFromSecret: ''
+  logtoAuth: *logtoAuth

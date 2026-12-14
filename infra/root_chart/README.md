@@ -12,24 +12,20 @@ Root Chart to a single Service
 | file://../cron_chart | refunder(bun-cron-chart) | 0.1.0 |
 | file://../cron_chart | reverter(bun-cron-chart) | 0.1.0 |
 | oci://ghcr.io/atomicloud/nitrite.zinc | zinc(root-chart) | 1.26.0 |
-| oci://ghcr.io/atomicloud/sulfoxide.bromine | bromine(sulfoxide-bromine) | 1.8.0 |
 
 ## Values
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | appSettings | object | `{}` |  |
-| bromine.annotations."argocd.argoproj.io/sync-wave" | string | `"1"` |  |
-| bromine.enable | bool | `true` |  |
-| bromine.rootSecret | object | `{"name":"helium","ref":{"clientId":"NITRITE_HELIUM_CLIENT_ID","clientSecret":"NITRITE_HELIUM_CLIENT_SECRET"}}` | Secret of Secrets reference |
-| bromine.rootSecret.ref | object | `{"clientId":"NITRITE_HELIUM_CLIENT_ID","clientSecret":"NITRITE_HELIUM_CLIENT_SECRET"}` | Infisical Token Reference |
-| bromine.serviceTree.<<.landscape | string | `"lapras"` |  |
-| bromine.serviceTree.<<.layer | string | `"2"` |  |
-| bromine.serviceTree.<<.module | string | `"pollee"` |  |
-| bromine.serviceTree.<<.platform | string | `"nitrite"` |  |
-| bromine.serviceTree.<<.service | string | `"helium"` |  |
-| bromine.storeName | string | `"helium"` | Store name to create |
-| bromine.target | string | `"helium"` |  |
+| logtoAuth.enabled | bool | `true` |  |
+| logtoAuth.keys | object | `{"CLIENT_ID":"HELIUM_NITRITE_AUTH__CLIENT_ID",...}` | Logto M2M variable to folder-prefixed Secret key |
+| logtoAuth.secretName | string | `"helium"` |  |
+| secrets.enabled | bool | `true` | Render ExternalSecrets. false = local fixture injection (Secrets created out of band) |
+| secrets.modules | list | `["scheduler","refunder","reverter"]` | Job modules that get their own folder-scoped Secret (when not disabled) |
+| secrets.service | string | `"helium"` | Infisical folder of this service; each job adds /<service>/<module> |
+| secrets.store.kind | string | `"SecretStore"` | Platform SecretStore (assumed to exist; rendered by Carbon) |
+| secrets.store.name | string | `"nitrite"` |  |
 | refunder.command[0] | string | `"bun"` |  |
 | refunder.command[1] | string | `"run"` |  |
 | refunder.command[2] | string | `"index.js"` |  |

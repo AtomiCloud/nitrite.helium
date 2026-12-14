@@ -21,6 +21,10 @@ If release name contains chart name it will be used as a full name.
 {{- define "bun-cron-chart.fullname" -}}
 {{- if .Values.fullnameOverride }}
 {{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" }}
+{{- else if .Values.serviceTree.cluster }}
+{{- /* LPSM resource name: {l}-{c}-{p}-{s}-{m} */ -}}
+{{- $t := .Values.serviceTree }}
+{{- printf "%s-%s-%s-%s-%s" $t.landscape $t.cluster $t.platform $t.service $t.module | trunc 63 | trimSuffix "-" }}
 {{- else }}
 {{- $name := default .Chart.Name .Values.nameOverride }}
 {{- if contains $name .Release.Name }}
@@ -47,6 +51,34 @@ Common labels
 "atomi.cloud/{{ $k }}": "{{ $v }}"
 {{- end }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- end }}
+
+{{/*
+Origin (where-from) labels: Alloy copies durian.cloud/<key> from the pod labels
+(diene-corpus concepts/observability.md section 2).
+*/}}
+{{- define "bun-cron-chart.originLabels" -}}
+durian.cloud/landscape: {{ .Values.serviceTree.landscape | quote }}
+durian.cloud/platform: {{ .Values.serviceTree.platform | quote }}
+durian.cloud/service: {{ .Values.serviceTree.service | quote }}
+durian.cloud/module: {{ .Values.serviceTree.module | quote }}
+{{- end }}
+
+{{/*
+Pod identity from the downward API; the otel library only reads OTEL_RESOURCE_ATTRIBUTES
+(k8s.pod.uid, k8s.pod.name, k8s.container.name). POD_NAME also feeds the profile `pod` label.
+*/}}
+{{- define "bun-cron-chart.originEnv" -}}
+- name: POD_NAME
+  valueFrom:
+    fieldRef:
+      fieldPath: metadata.name
+- name: POD_UID
+  valueFrom:
+    fieldRef:
+      fieldPath: metadata.uid
+- name: OTEL_RESOURCE_ATTRIBUTES
+  value: "k8s.pod.uid=$(POD_UID),k8s.pod.name=$(POD_NAME),k8s.container.name={{ .Chart.Name }}"
 {{- end }}
 
 {{/*

@@ -1,6 +1,7 @@
 import { describe, test } from 'bun:test';
 import 'should';
-import { Err, Ok } from './core/result.ts';
+import { Err, Ok, Res } from './core/result.ts';
+import { Api as RealApi } from './zinc/Api.ts';
 import { ZincAdapter } from './zinc_adapter.ts';
 import { DependencyError } from './ports.ts';
 import type { Api } from './zinc/Api.ts';
@@ -85,5 +86,57 @@ describe('ZincAdapter', () => {
 
     // Assert
     r.should.eql(['ok', ['08:00', '09:00']]);
+  });
+});
+
+describe('ZincAdapter uses the machine (tin-class) robot routes', () => {
+  test('Revert calls POST /Booking/machine/revert/{id}, never the admin-only original route', async () => {
+    // Arrange
+    const calls: { url: string; method: string }[] = [];
+    const api = new RealApi({
+      baseUrl: 'http://zinc.fixture.local',
+      customFetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push({ url: String(input), method: init?.method ?? 'GET' });
+        return new Response(JSON.stringify({ id: 'x' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      },
+    } as never);
+    const utility = {
+      toResult: (f: () => Promise<{ data: unknown }>) => Res.async(async () => Ok((await f()).data)),
+    } as unknown as Utility;
+    const a = new ZincAdapter(api, utility);
+
+    // Act
+    const r = await a.Revert('b1').serial();
+
+    // Assert
+    r[0].should.equal('ok');
+    calls.length.should.equal(1);
+    calls[0].url.should.equal('http://zinc.fixture.local/api/v1.0/Booking/machine/revert/b1');
+    calls[0].method.should.equal('POST');
+  });
+
+  test('the refund and schedule read routes helium uses are unchanged paths', async () => {
+    // Arrange
+    const urls: string[] = [];
+    const api = new RealApi({
+      baseUrl: 'http://zinc.fixture.local',
+      customFetch: async (input: RequestInfo | URL) => {
+        urls.push(String(input));
+        return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+      },
+    } as never);
+
+    // Act
+    await api.vScheduleLatestDetail('1.0');
+    await api.vBookingRefundCreate('b2', '1.0');
+
+    // Assert
+    urls.should.eql([
+      'http://zinc.fixture.local/api/v1.0/Schedule/latest',
+      'http://zinc.fixture.local/api/v1.0/Booking/refund/b2',
+    ]);
   });
 });

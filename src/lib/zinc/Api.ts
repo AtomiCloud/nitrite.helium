@@ -178,6 +178,22 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
       ...params,
     });
   /**
+   * Machine (tin class) entry point of revert; the original route is admin-only (zinc nitrite.zinc#13).
+   *
+   * @tags Booking
+   * @name VBookingMachineRevertCreate
+   * @request POST:/api/v{version}/Booking/machine/revert/{id}
+   * @secure
+   */
+  vBookingMachineRevertCreate = (id: string, version: string, params: RequestParams = {}) =>
+    this.request<BookingPrincipalRes, any>({
+      path: `/api/v${version}/Booking/machine/revert/${id}`,
+      method: 'POST',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
    * No description
    *
    * @tags Booking

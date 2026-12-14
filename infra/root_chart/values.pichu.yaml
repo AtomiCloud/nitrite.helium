@@ -32,7 +32,7 @@ zinc:
 scheduler:
   enable: true
   image:
-    repository: ghcr.io/atomicloud/snatcherseal.helium/snatcherseal-helium
+    repository: ghcr.io/atomicloud/nitrite.helium/nitrite-helium
   serviceTree:
     landscape: *landscape
   securityContext: *securityContext
@@ -49,7 +49,7 @@ scheduler:
 refunder:
   enable: true
   image:
-    repository: ghcr.io/atomicloud/snatcherseal.helium/snatcherseal-helium
+    repository: ghcr.io/atomicloud/nitrite.helium/nitrite-helium
   serviceTree:
     landscape: *landscape
   securityContext: *securityContext
@@ -67,7 +67,7 @@ reverter:
   enable: true
   schedule: '*/5 * * * *'
   image:
-    repository: ghcr.io/atomicloud/snatcherseal.helium/snatcherseal-helium
+    repository: ghcr.io/atomicloud/nitrite.helium/nitrite-helium
   serviceTree:
     landscape: *landscape
   securityContext: *securityContext

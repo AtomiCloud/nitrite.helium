@@ -30,7 +30,7 @@ zinc:
       enabled: true
       className: traefik
       hosts:
-        - host: api.zinc.snatcherseal.lapras.lvh.me
+        - host: api.zinc.nitrite.lapras.lvh.me
           paths:
             - path: /
               pathType: ImplementationSpecific
@@ -61,7 +61,7 @@ scheduler:
   schedule: '02 12 * * *'
   fullnameOverride: 'helium-scheduler'
   image:
-    repository: snatcherseal-helium-scheduler
+    repository: nitrite-helium-scheduler
   serviceTree:
     landscape: *landscape
 
@@ -70,7 +70,7 @@ refunder:
   timezone: 'Asia/Singapore'
   fullnameOverride: 'helium-refunder'
   image:
-    repository: snatcherseal-helium-refunder
+    repository: nitrite-helium-refunder
   serviceTree:
     landscape: *landscape
 
@@ -79,6 +79,6 @@ reverter:
   timeZone: 'Asia/Singapore'
   fullnameOverride: 'helium-reverter'
   image:
-    repository: snatcherseal-helium-reverter
+    repository: nitrite-helium-reverter
   serviceTree:
     landscape: *landscape

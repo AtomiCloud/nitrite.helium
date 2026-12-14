@@ -90,7 +90,7 @@ Create the name of the service account to use
 {{- $secret := default .Values.envFromSecret .Values.logtoAuth.secretName -}}
 {{- if and .Values.logtoAuth.enabled $secret }}
 {{- range $name, $key := .Values.logtoAuth.keys }}
-- name: SNATCHERSEAL_AUTH__{{ $name }}
+- name: NITRITE_AUTH__{{ $name }}
   valueFrom:
     secretKeyRef:
       name: {{ $secret | quote }}

@@ -3,7 +3,7 @@ $schema: ./schema.json
 
 app:
   landscape: lapras
-  platform: snatcherseal
+  platform: nitrite
   service: helium
   module: pollee
   version: '1.0'
@@ -21,7 +21,7 @@ auth:
     tokenEndpoint: 'http://localhost:3001/oidc/token'
     clientId: ''
     clientSecret: ''
-    resource: 'https://api.snatcherseal.local'
+    resource: 'https://api.nitrite.local'
     scopes: 'tin'
     timeoutSeconds: 10
 

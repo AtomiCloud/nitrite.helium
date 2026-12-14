@@ -3,7 +3,7 @@ dependencies:
   repository: oci://ghcr.io/atomicloud/sulfoxide.bromine
   version: 1.8.0
 - name: root-chart
-  repository: oci://ghcr.io/atomicloud/snatcherseal.zinc
+  repository: oci://ghcr.io/atomicloud/nitrite.zinc
   version: 1.26.0
 - name: bun-cron-chart
   repository: file://../cron_chart

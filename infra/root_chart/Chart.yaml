@@ -16,7 +16,7 @@ dependencies:
     version: 1.26.0
     condition: zinc.enable
     alias: zinc
-    repository: oci://ghcr.io/atomicloud/snatcherseal.zinc
+    repository: oci://ghcr.io/atomicloud/nitrite.zinc
   - name: bun-cron-chart
     version: 0.1.0
     repository: file://../cron_chart

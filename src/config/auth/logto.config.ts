@@ -25,9 +25,9 @@ export class LogtoConfig {
   timeoutSeconds?: number;
 }
 
-// Overlay shared SNATCHERSEAL_AUTH__* env (same names as tin). Empty values ignored.
+// Overlay shared NITRITE_AUTH__* env (same names as tin). Empty values ignored.
 export const applyAuthEnv = (c: LogtoConfig, env: Record<string, string | undefined> = process.env): LogtoConfig => {
-  const v = (k: string) => env[`SNATCHERSEAL_AUTH__${k}`] || undefined;
+  const v = (k: string) => env[`NITRITE_AUTH__${k}`] || undefined;
   const out = { ...c };
   out.tokenEndpoint = v('TOKEN_ENDPOINT') ?? c.tokenEndpoint;
   out.clientId = v('CLIENT_ID') ?? c.clientId;

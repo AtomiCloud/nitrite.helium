@@ -104,7 +104,7 @@ class Cli {
     );
     const a = this.cfg.app;
     const tracer = trace.getTracer(`${a.platform}.${a.service}.${a.module}`);
-    program.name('snatcherseal-helium').description('SnatcherSeal Helium - Pollee Job').version('0.0.0');
+    program.name('nitrite-helium').description('Nitrite Helium - Pollee Job').version('0.0.0');
 
     program
       .command('schedule')

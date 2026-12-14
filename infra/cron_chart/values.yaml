@@ -1,6 +1,6 @@
 serviceTree:
   landscape: lapras
-  platform: snatcherseal
+  platform: nitrite
   service: helium
   module: scheduler
 
@@ -16,12 +16,12 @@ appSettings: {}
 
 annotations: {}
 
-envFromSecret: snatcherseal-helium
+envFromSecret: nitrite-helium
 
 configMountPath: /app/config/app
 
 image:
-  repository: snatcherseal-helium-scheduler
+  repository: nitrite-helium-scheduler
   pullPolicy: IfNotPresent
   tag: ''
 
@@ -52,7 +52,7 @@ topologySpreadConstraints: {}
 
 restartPolicy: Never
 
-# -- Logto M2M auth wiring (SNATCHERSEAL_AUTH__*). Referenced from a Secret, never inlined.
+# -- Logto M2M auth wiring (NITRITE_AUTH__*). Referenced from a Secret, never inlined.
 # Non-secret defaults live in app/*.config.yaml (auth.logto.*).
 logtoAuth:
   # -- Render explicit secretKeyRef env (optional keys); envFromSecret also carries them
@@ -61,9 +61,9 @@ logtoAuth:
   secretName: ''
   # -- Secret key per variable
   keys:
-    TOKEN_ENDPOINT: SNATCHERSEAL_AUTH__TOKEN_ENDPOINT
-    CLIENT_ID: SNATCHERSEAL_AUTH__CLIENT_ID
-    CLIENT_SECRET: SNATCHERSEAL_AUTH__CLIENT_SECRET
-    RESOURCE: SNATCHERSEAL_AUTH__RESOURCE
-    SCOPES: SNATCHERSEAL_AUTH__SCOPES
-    TIMEOUT_SECONDS: SNATCHERSEAL_AUTH__TIMEOUT_SECONDS
+    TOKEN_ENDPOINT: NITRITE_AUTH__TOKEN_ENDPOINT
+    CLIENT_ID: NITRITE_AUTH__CLIENT_ID
+    CLIENT_SECRET: NITRITE_AUTH__CLIENT_SECRET
+    RESOURCE: NITRITE_AUTH__RESOURCE
+    SCOPES: NITRITE_AUTH__SCOPES
+    TIMEOUT_SECONDS: NITRITE_AUTH__TIMEOUT_SECONDS

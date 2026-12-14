@@ -1,5 +1,6 @@
 import type { From, IScheduleSearcher, TrainSchedule } from '../interface.ts';
 import type { SearchCore } from '../search_core.ts';
+import { andThen, type SearchResult } from '../search_result.ts';
 
 class StatelessScheduleSearcher implements IScheduleSearcher {
   constructor(
@@ -13,29 +14,33 @@ class StatelessScheduleSearcher implements IScheduleSearcher {
     private readonly usePool = false,
   ) {}
 
-  async Search(from: From, date: Date): Promise<TrainSchedule[]> {
+  async Search(from: From, date: Date): Promise<SearchResult<TrainSchedule[]>> {
     const proxy = this.proxyOverride ?? (this.usePool ? this.searchCore.proxy : undefined);
     // Fresh cookie jar per poll — stateless re-establishes the session each time.
     const session = this.searchCore.newSession();
-    const main = await this.searchCore.mainKTMBPage(proxy, this.spoofIp, session);
-    const p = await this.searchCore.proxyKTMBPost(
-      from,
-      date,
-      main.JBToken,
-      main.WoodlandsToken,
-      main.requestVerificationToken,
-      proxy,
-      this.spoofIp,
-      session,
-    );
-    return await this.searchCore.getData(
-      main.requestVerificationToken,
-      p.searchData,
-      p.formValidationCode,
-      date,
-      proxy,
-      this.spoofIp,
-      session,
+    return andThen(this.searchCore.mainKTMBPage(proxy, this.spoofIp, session), main =>
+      andThen(
+        this.searchCore.proxyKTMBPost(
+          from,
+          date,
+          main.JBToken,
+          main.WoodlandsToken,
+          main.requestVerificationToken,
+          proxy,
+          this.spoofIp,
+          session,
+        ),
+        p =>
+          this.searchCore.getData(
+            main.requestVerificationToken,
+            p.searchData,
+            p.formValidationCode,
+            date,
+            proxy,
+            this.spoofIp,
+            session,
+          ),
+      ),
     );
   }
 }

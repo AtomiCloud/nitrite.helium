@@ -19,7 +19,11 @@ describe('mergeBoost', () => {
 });
 
 describe('scheduled releases', () => {
-  const march = { at: '2026-12-01T12:00:00+08:00', from: '01-03-2027', to: '31-03-2027' };
+  const march = {
+    at: '2026-12-01T12:00:00+08:00',
+    from: '01-03-2027',
+    to: '31-03-2027',
+  };
   const atSec = Date.parse(march.at) / 1000;
   test('dateRange covers every day inclusive', () => {
     const d = dateRange('27-02-2027', '02-03-2027');
@@ -42,7 +46,11 @@ describe('newlyReleased', () => {
   test('only dates with trains that were not open before', () => {
     const r = [
       { date: new Date('2026-12-31T00:00:00Z'), jToW: ['05:00:00'], wToJ: [] },
-      { date: new Date('2027-01-01T00:00:00Z'), jToW: ['05:00:00'], wToJ: ['06:00:00'] },
+      {
+        date: new Date('2027-01-01T00:00:00Z'),
+        jToW: ['05:00:00'],
+        wToJ: ['06:00:00'],
+      },
       { date: new Date('2027-01-02T00:00:00Z'), jToW: [], wToJ: [] },
     ];
     expect(newlyReleased(r, new Set(['31-12-2026']), toZinc)).toEqual(['01-01-2027']);
@@ -63,13 +71,27 @@ describe('hasTrains', () => {
 describe('release config validation', () => {
   test('flags bad releases', () => {
     expect(releaseProblem({ at: 'nope', from: '01-03-2027', to: '31-03-2027' })).toBe('unparseable at');
-    expect(releaseProblem({ at: '2026-12-01T12:00:00+08:00', from: '31-03-2027', to: '01-03-2027' })).toBe(
-      'from is after to',
-    );
-    expect(releaseProblem({ at: '2026-12-01T12:00:00+08:00', from: '31-02-2027', to: '01-03-2027' })).toBe(
-      'not a real calendar date',
-    );
-    expect(releaseProblem({ at: '2026-12-01T12:00:00+08:00', from: '01-03-2027', to: '31-03-2027' })).toBeUndefined();
+    expect(
+      releaseProblem({
+        at: '2026-12-01T12:00:00+08:00',
+        from: '31-03-2027',
+        to: '01-03-2027',
+      }),
+    ).toBe('from is after to');
+    expect(
+      releaseProblem({
+        at: '2026-12-01T12:00:00+08:00',
+        from: '31-02-2027',
+        to: '01-03-2027',
+      }),
+    ).toBe('not a real calendar date');
+    expect(
+      releaseProblem({
+        at: '2026-12-01T12:00:00+08:00',
+        from: '01-03-2027',
+        to: '31-03-2027',
+      }),
+    ).toBeUndefined();
   });
   test('hasTrains treats missing timing data as open', () => {
     expect(hasTrains({ jToWExcluded: [], wToJExcluded: [] }, [], [])).toBe(true);

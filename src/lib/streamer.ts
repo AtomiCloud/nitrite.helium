@@ -51,7 +51,12 @@ class Streamer {
           fails: 0,
         };
         try {
-          const searcher = await this.builder.BuildForStream(e.spec);
+          const built = await this.builder.BuildForStream(e.spec);
+          if (!built.ok) {
+            this.logger.error({ label, reason: built.error.message }, 'Stream failed to start');
+            return base;
+          }
+          const searcher = built.value;
           const { polls, fails } = await this.poller.Poll(
             searcher,
             label,
@@ -78,7 +83,14 @@ class Streamer {
       totalPolls += t.polls;
       totalFails += t.fails;
       this.logger.info(
-        { date: t.date, from: t.from, mode: t.mode, type: t.type, polls: t.polls, fails: t.fails },
+        {
+          date: t.date,
+          from: t.from,
+          mode: t.mode,
+          type: t.type,
+          polls: t.polls,
+          fails: t.fails,
+        },
         'multi-watch stream summary',
       );
     }

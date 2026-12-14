@@ -1,5 +1,6 @@
 import type { ProblemDetails } from './errors/problem_details.ts';
 import type { Problem } from './errors/problem.ts';
+import { decodeProblemDetails } from './errors/problem_decoder.ts';
 import type { HttpResponse } from './lib/zinc/http-client.ts';
 import { Err, Ok, Res, type Result } from './lib/core/result.ts';
 import type { DetailFactory } from './errors/error_utility.ts';
@@ -17,16 +18,7 @@ const isProblem = (value: unknown): value is Problem => {
   return typeof value === 'object' && value !== null && 'detail' in value;
 };
 
-const isProblemDetail = (value: unknown): value is ProblemDetails => {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'detail' in value &&
-    'status' in value &&
-    'title' in value &&
-    'type' in value
-  );
-};
+const isProblemDetail = (value: unknown): value is ProblemDetails => decodeProblemDetails(value) !== undefined;
 
 class Utility {
   constructor(private readonly detail: DetailFactory) {}

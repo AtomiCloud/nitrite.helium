@@ -1,6 +1,7 @@
 import type { Api } from './zinc/Api.ts';
 import type { Utility } from '../utility.ts';
 import type { ProblemDetails } from '../errors/problem_details.ts';
+import { toUpstreamRef } from '../errors/problem_decoder.ts';
 import { Err, Ok, Res, type Result } from './core/result.ts';
 import {
   type BookingPort,
@@ -22,7 +23,7 @@ const kindOf = (status: number): DependencyErrorKind => {
 
 /** Interpret an upstream transport Problem once, here, and keep it as the cause. */
 const toDependencyError = (p: ProblemDetails, context: string): DependencyError =>
-  new DependencyError(kindOf(p.status), `${context}: ${p.detail}`, p);
+  new DependencyError(kindOf(p.status), `${context} (upstream status ${p.status})`, toUpstreamRef(p));
 
 /** The only place that knows the generated Zinc SDK, its models and its Problems. */
 class ZincAdapter implements SchedulePort, BookingPort {
@@ -56,10 +57,13 @@ class ZincAdapter implements SchedulePort, BookingPort {
   }
 
   Range(from: string, to: string): Result<StoredSchedule[], DependencyError> {
-    return this.call<{ date?: string | null; jToWExcluded?: string[] | null; wToJExcluded?: string[] | null }[]>(
-      () => this.zinc.vScheduleRangeDetail(from, to, '1.0'),
-      'Failed to get stored schedules',
-    ).map(rows =>
+    return this.call<
+      {
+        date?: string | null;
+        jToWExcluded?: string[] | null;
+        wToJExcluded?: string[] | null;
+      }[]
+    >(() => this.zinc.vScheduleRangeDetail(from, to, '1.0'), 'Failed to get stored schedules').map(rows =>
       rows.map(r => ({
         date: r.date ?? undefined,
         jToWExcluded: r.jToWExcluded ?? [],
@@ -74,7 +78,11 @@ class ZincAdapter implements SchedulePort, BookingPort {
         this.zinc.vScheduleBulkUpdate('1.0', {
           schedules: rows.map(r => ({
             date: r.date,
-            record: { confirmed: true, jToWExcluded: r.jToWExcluded, wToJExcluded: r.wToJExcluded },
+            record: {
+              confirmed: true,
+              jToWExcluded: r.jToWExcluded,
+              wToJExcluded: r.wToJExcluded,
+            },
           })),
         }),
       'Failed to update Zinc API on new schedules',
@@ -96,7 +104,11 @@ class ZincAdapter implements SchedulePort, BookingPort {
 
   StuckBuying(stuckForMinutes: number): Result<BookingRef[], DependencyError> {
     return this.call<BookingRef[]>(
-      () => this.zinc.vBookingDetail('1.0', { Status: 'Buying', StuckForMinutes: stuckForMinutes }),
+      () =>
+        this.zinc.vBookingDetail('1.0', {
+          Status: 'Buying',
+          StuckForMinutes: stuckForMinutes,
+        }),
       'Failed to list of bookings that is in the buying state',
     ).map(t => t.map(x => ({ id: x.id })));
   }

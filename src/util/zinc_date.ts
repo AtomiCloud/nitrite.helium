@@ -10,9 +10,21 @@ const BUSINESS_ZONE = 'Asia/Kuala_Lumpur';
  * The legacy Zinc wire format is `dd-MM-yyyy`.
  */
 class ZincDate {
+  /** Validated parse of dd-MM-yyyy: an impossible calendar date (31-02-2027) is `undefined`, never normalised. */
+  tryFrom(s: string): Date | undefined {
+    const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(s);
+    if (!m) return undefined;
+    const [day, month, year] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    const d = new Date(Date.UTC(year, month - 1, day));
+    const same = d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
+    return same ? d : undefined;
+  }
+
+  /** As `tryFrom`, but throws: for data that must already be valid (e.g. stored by Zinc). */
   from(s: string): Date {
-    const [day, month, year] = s.split('-');
-    return new Date(`${year}-${month}-${day}T00:00:00.000Z`);
+    const d = this.tryFrom(s);
+    if (d === undefined) throw new RangeError(`invalid dd-MM-yyyy date: ${s}`);
+    return d;
   }
 
   to(date: Date): string {

@@ -3,6 +3,8 @@ import type { Logger } from 'pino';
 import type { SearcherConfig } from '../config/searcher.config.ts';
 import type { From, TrainSchedule } from './interface.ts';
 import { randomIp } from '../util/random_ip.ts';
+import { UpstreamFailure, andThen, attempt, fail, ok, type SearchResult } from './search_result.ts';
+import { VendorShapeError } from './vendor_parse.ts';
 
 // Numeric station ids used by the mobile API (distinct from the web station names).
 const JB_STATION_ID = '37500';
@@ -83,17 +85,15 @@ class MobileSearchCore {
     return this.#config.appUrl ?? DEFAULT_APP_URL;
   }
 
-  get #signature(): string {
-    const s = this.#config.requestSignature;
-    if (s == null) throw new Error('requestSignature is required for mobile mode');
-    return s;
+  get #signature(): string | undefined {
+    return this.#config.requestSignature ?? undefined;
   }
 
   // Headers common to every mobile call (no session).
   #baseHeaders(): Record<string, string> {
     return {
       'Content-Type': 'application/json',
-      requestSignature: this.#signature,
+      requestSignature: this.#signature ?? '',
     };
   }
 
@@ -102,7 +102,14 @@ class MobileSearchCore {
     return { ...this.#baseHeaders(), userData };
   }
 
-  async #send<T>(url: string, headers: Record<string, string>, body: unknown, proxy?: string): Promise<T> {
+  async #send<T>(
+    url: string,
+    headers: Record<string, string>,
+    body: unknown,
+    proxy?: string,
+  ): Promise<SearchResult<T>> {
+    if (this.#signature == null)
+      return fail(new UpstreamFailure('misconfigured', 'requestSignature is required for mobile mode'));
     const init = {
       method: 'POST',
       headers,
@@ -111,25 +118,37 @@ class MobileSearchCore {
     // Bun's fetch supports a `proxy` field that isn't in the DOM lib types.
     if (proxy) (init as { proxy?: string }).proxy = proxy;
 
-    const resp = await fetch(url, init);
-    const text = await resp.text();
-
-    let parsed: ApiResponse<T>;
-    try {
-      parsed = JSON.parse(text);
-    } catch (e) {
-      this.#logger.info({ text, url }, 'Error parsing mobile response from KTMB');
-      this.#logger.error(e, 'Error parsing mobile response from KTMB');
-      throw e;
-    }
-
-    if (!parsed.status) {
-      throw new Error(`KTMB mobile API error on ${url}: ${JSON.stringify(parsed.messages)}`);
-    }
-    return parsed.data;
+    const text = await attempt(async () => (await fetch(url, init)).text(), 'KTMB mobile request');
+    return andThen(text, (t): SearchResult<T> => {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(t);
+      } catch (e) {
+        this.#logger.error({ url }, 'Error parsing mobile response from KTMB');
+        return fail(new VendorShapeError('malformed_json', 'KTMB mobile response is not JSON', { cause: e }));
+      }
+      if (typeof parsed !== 'object' || parsed === null || typeof (parsed as ApiResponse<T>).status !== 'boolean')
+        return fail(new VendorShapeError('malformed_envelope', 'KTMB mobile response has no status envelope'));
+      const r = parsed as ApiResponse<T>;
+      if (!r.status)
+        return fail(
+          new UpstreamFailure(
+            'vendor_rejected',
+            `KTMB mobile API error on ${url}: ${JSON.stringify(r.messages)}`,
+            r.messages,
+          ),
+        );
+      return ok(r.data);
+    });
   }
 
-  async #post<T>(path: string, userData: string, body: unknown, proxy?: string, spoofIp = false): Promise<T> {
+  async #post<T>(
+    path: string,
+    userData: string,
+    body: unknown,
+    proxy?: string,
+    spoofIp = false,
+  ): Promise<SearchResult<T>> {
     const headers = spoofIp ? { ...this.#headers(userData), 'X-Real-IP': randomIp() } : this.#headers(userData);
     return this.#send<T>(`${this.#apiUrl}${path}`, headers, body, proxy);
   }
@@ -137,7 +156,7 @@ class MobileSearchCore {
   // EmailLogin on the account host (appUrl). Returns the `userData` session
   // token. This is the ONLY place helium authenticates — used by the `login`
   // command to mint a token, never during polling.
-  async login(email: string, password: string, proxy?: string): Promise<LoginData> {
+  async login(email: string, password: string, proxy?: string): Promise<SearchResult<LoginData>> {
     return this.#send<LoginData>(
       `${this.#appUrl}/v1/account/EmailLogin`,
       this.#baseHeaders(),
@@ -152,9 +171,13 @@ class MobileSearchCore {
     return moment.utc(date).format('YYYY-MM-DDTHH:mm:ss');
   }
 
-  async stations(userData: string, proxy?: string, spoofIp = false): Promise<StationMap> {
+  async stations(userData: string, proxy?: string, spoofIp = false): Promise<SearchResult<StationMap>> {
     const d = await this.#post<StationsData>('/v1/shuttletrip/Station', userData, {}, proxy, spoofIp);
-    return new Map(d.stations.map(s => [s.id, s.stationData]));
+    return andThen(d, (v): SearchResult<StationMap> =>
+      Array.isArray(v?.stations)
+        ? ok(new Map(v.stations.map(s => [s.id, s.stationData] as [string, string])))
+        : fail(new VendorShapeError('malformed_envelope', 'KTMB station list missing')),
+    );
   }
 
   async search(
@@ -164,14 +187,14 @@ class MobileSearchCore {
     stations: StationMap,
     proxy?: string,
     spoofIp = false,
-  ): Promise<string> {
+  ): Promise<SearchResult<string>> {
     const [fromId, toId] =
       from === 'JToW' ? [JB_STATION_ID, WOODLANDS_STATION_ID] : [WOODLANDS_STATION_ID, JB_STATION_ID];
 
     const fromStationData = stations.get(fromId);
     const toStationData = stations.get(toId);
     if (fromStationData == null || toStationData == null)
-      throw new Error(`Unable to find station data for direction ${from}`);
+      return fail(new VendorShapeError('missing_station_data', `Unable to find station data for direction ${from}`));
 
     // NB: no ReturnDate — the mobile API rejects an empty string for that
     // nullable DateTime ("could not be converted to System.Nullable[DateTime]").
@@ -186,7 +209,11 @@ class MobileSearchCore {
     };
 
     const res = await this.#post<SearchData>('/v1/shuttletrip/Search', userData, body, proxy, spoofIp);
-    return res.searchData;
+    return andThen(res, (v): SearchResult<string> =>
+      typeof v?.searchData === 'string'
+        ? ok(v.searchData)
+        : fail(new VendorShapeError('missing_search_data', 'KTMB search reply has no searchData')),
+    );
   }
 
   async trip(
@@ -195,7 +222,7 @@ class MobileSearchCore {
     searchData: string,
     proxy?: string,
     spoofIp = false,
-  ): Promise<TrainSchedule[]> {
+  ): Promise<SearchResult<TrainSchedule[]>> {
     const body = {
       BookingTripSequenceNo: 1,
       DepartDate: this.#isoDate(date),
@@ -203,7 +230,11 @@ class MobileSearchCore {
     };
 
     const res = await this.#post<TripData>('/v1/shuttletrip/Trip', userData, body, proxy, spoofIp);
-    return res.trips.map(t => this.#toSchedule(t));
+    return andThen(res, (v): SearchResult<TrainSchedule[]> =>
+      Array.isArray(v?.trips)
+        ? ok(v.trips.map(t => this.#toSchedule(t)))
+        : fail(new VendorShapeError('malformed_envelope', 'KTMB trip reply has no trips')),
+    );
   }
 
   // Map a mobile trip into helium's existing TrainSchedule shape so downstream

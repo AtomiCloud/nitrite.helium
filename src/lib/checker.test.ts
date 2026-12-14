@@ -76,7 +76,9 @@ describe('Checker', () => {
 
   test('a port failure surfaces as a Helium-owned DependencyError, not a transport Problem', async () => {
     // Arrange
-    const boom = new DependencyError('dependency_failed', 'zinc down', { status: 503 });
+    const boom = new DependencyError('dependency_failed', 'zinc down', {
+      status: 503,
+    });
     const checker = new Checker(port({ Latest: () => Err(boom) }), z);
 
     // Act

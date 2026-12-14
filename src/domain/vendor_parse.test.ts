@@ -17,7 +17,14 @@ describe('vendor parsing returns typed errors instead of throwing', () => {
     const p = parseMainPage(mainPage);
 
     // Assert
-    p.should.eql({ ok: true, value: { JBToken: 'jb+tok', WoodlandsToken: 'wl', requestVerificationToken: 'rv' } });
+    p.should.eql({
+      ok: true,
+      value: {
+        JBToken: 'jb+tok',
+        WoodlandsToken: 'wl',
+        requestVerificationToken: 'rv',
+      },
+    });
   });
 
   test('main page: missing fields is a VendorShapeError value', () => {
@@ -44,9 +51,7 @@ describe('vendor parsing returns typed errors instead of throwing', () => {
     // Arrange / Act
     const notJson = parseTripResponse('<html>');
     const envelope = parseTripResponse(JSON.stringify({ nope: 1 }));
-    const badRow = parseTripResponse(
-      trip('<tr><td>T1</td><td>08:00</td></tr><tr><td>T1</td><td>08:00</td></tr>'),
-    );
+    const badRow = parseTripResponse(trip('<tr><td>T1</td><td>08:00</td></tr><tr><td>T1</td><td>08:00</td></tr>'));
 
     // Assert
     for (const [r, reason] of [
@@ -61,7 +66,9 @@ describe('vendor parsing returns typed errors instead of throwing', () => {
 
   test('trip response: well-formed rows parse; a single row means no trains', () => {
     // Arrange
-    const full = trip('<tr><td>T1</td><td>08:00</td><td>08:30</td><td>12</td><td>RM 5</td></tr><tr><td>T2</td><td>09:00</td><td>09:30</td><td>0</td><td>RM 5</td></tr>');
+    const full = trip(
+      '<tr><td>T1</td><td>08:00</td><td>08:30</td><td>12</td><td>RM 5</td></tr><tr><td>T2</td><td>09:00</td><td>09:30</td><td>0</td><td>RM 5</td></tr>',
+    );
     const empty = trip('<tr><td colspan="5">No trains</td></tr>');
 
     // Act

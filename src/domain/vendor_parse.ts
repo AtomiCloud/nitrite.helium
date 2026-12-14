@@ -4,7 +4,8 @@ import type { TrainSchedule } from './interface.ts';
 /** KTMB answered with a page/payload whose shape we do not recognise (expected when the vendor changes format). */
 class VendorShapeError extends Error {
   constructor(
-    readonly reason: 'missing_station_data' | 'missing_search_data' | 'malformed_json' | 'malformed_envelope' | 'missing_row_fields',
+    readonly reason:
+      'missing_station_data' | 'missing_search_data' | 'malformed_json' | 'malformed_envelope' | 'missing_row_fields',
     message: string,
     options?: { cause?: unknown },
   ) {
@@ -33,7 +34,13 @@ const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\
 // Attribute values arrive HTML-encoded: KTMB (ASP.NET) writes the base64
 // station tokens' `+` as `&#x2B;`. Sending them back undecoded makes KTMB
 // answer "Error when retrieving station" (the old cheerio path decoded them).
-const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const NAMED: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+};
 const decodeEntities = (s: string): string =>
   s.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (m, e: string) => {
     if (e[0] !== '#') return NAMED[e.toLowerCase()] ?? m;
@@ -56,7 +63,11 @@ const parseMainPage = (html: string): Parsed<MainPageToken> => {
   const token = inputValue(html, 'name', '__RequestVerificationToken');
   if (from == null || to == null || token == null)
     return bad(new VendorShapeError('missing_station_data', 'Unable to find from or to station'));
-  return good({ JBToken: from, WoodlandsToken: to, requestVerificationToken: token });
+  return good({
+    JBToken: from,
+    WoodlandsToken: to,
+    requestVerificationToken: token,
+  });
 };
 
 const parseTripFormPage = (html: string): Parsed<ProxyToken> => {
@@ -82,7 +93,11 @@ const parseTripResponse = (text: string): Parsed<TrainSchedule[]> => {
   try {
     json = JSON.parse(text);
   } catch (e) {
-    return bad(new VendorShapeError('malformed_json', 'KTMB trip response is not JSON', { cause: e }));
+    return bad(
+      new VendorShapeError('malformed_json', 'KTMB trip response is not JSON', {
+        cause: e,
+      }),
+    );
   }
   const html = typeof json === 'object' && json !== null ? (json as { data?: unknown }).data : undefined;
   if (typeof html !== 'string')

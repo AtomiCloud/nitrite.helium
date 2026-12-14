@@ -1,4 +1,4 @@
-import { IsString, MinLength, ValidateNested } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, MinLength, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 import { SearcherConfig } from './searcher.config';
 import { PopulatorConfig } from './populator.config';
@@ -24,6 +24,11 @@ export class AppConfig {
   @IsString()
   @MinLength(1)
   version!: string;
+
+  // Local-landscape effects (refund/revert/KTMB login) stay off unless explicitly enabled.
+  @IsOptional()
+  @IsBoolean()
+  allowLocalEffects?: boolean;
 
   @ValidateNested()
   @Type(() => SearcherConfig)

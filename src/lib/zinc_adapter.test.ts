@@ -17,12 +17,16 @@ const problem = (status: number): ProblemDetails => ({
 });
 
 // A fake Utility: runs the thunk's outcome through as the transport Result.
-const utilityReturning = (res: () => ReturnType<Utility['toResult']>): Utility => ({ toResult: res }) as unknown as Utility;
+const utilityReturning = (res: () => ReturnType<Utility['toResult']>): Utility =>
+  ({ toResult: res }) as unknown as Utility;
 
 describe('ZincAdapter', () => {
   test('Latest maps a 404 to "nothing stored" rather than a failure', async () => {
     // Arrange
-    const a = new ZincAdapter({} as Api, utilityReturning(() => Err(problem(404))));
+    const a = new ZincAdapter(
+      {} as Api,
+      utilityReturning(() => Err(problem(404))),
+    );
 
     // Act
     const r = await a.Latest().serial();
@@ -33,7 +37,10 @@ describe('ZincAdapter', () => {
 
   test('other transport Problems become DependencyError with the cause preserved', async () => {
     // Arrange
-    const a = new ZincAdapter({} as Api, utilityReturning(() => Err(problem(503))));
+    const a = new ZincAdapter(
+      {} as Api,
+      utilityReturning(() => Err(problem(503))),
+    );
 
     // Act
     const latest = await a.Latest().serial();
@@ -53,7 +60,10 @@ describe('ZincAdapter', () => {
     // Arrange / Act
     const kinds = await Promise.all(
       [401, 403, 404, 500].map(async s => {
-        const a = new ZincAdapter({} as Api, utilityReturning(() => Err(problem(s))));
+        const a = new ZincAdapter(
+          {} as Api,
+          utilityReturning(() => Err(problem(s))),
+        );
         const r = await a.Refund('x').serial();
         return (r[1] as DependencyError).kind;
       }),
@@ -65,7 +75,10 @@ describe('ZincAdapter', () => {
 
   test('Timings flattens the SDK response into plain strings', async () => {
     // Arrange
-    const a = new ZincAdapter({} as Api, utilityReturning(() => Ok({ principal: { timings: ['08:00', '09:00'] } })));
+    const a = new ZincAdapter(
+      {} as Api,
+      utilityReturning(() => Ok({ principal: { timings: ['08:00', '09:00'] } })),
+    );
 
     // Act
     const r = await a.Timings('JToW').serial();

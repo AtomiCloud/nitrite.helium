@@ -8,14 +8,14 @@ const files = ['config/app/config.yaml', 'config/app/lapras.config.yaml'];
 const load = () => new ConfigLoader('ATOMI_', '__', files, RootConfig).load();
 const saved = process.env.ATOMI_ERROR_PORTAL__URL;
 afterEach(() => {
-  if (saved === undefined) delete process.env.ATOMI_ERROR_PORTAL__URL;
+  if (saved === undefined) Reflect.deleteProperty(process.env, 'ATOMI_ERROR_PORTAL__URL');
   else process.env.ATOMI_ERROR_PORTAL__URL = saved;
 });
 
 describe('errorPortal.url config', () => {
   test('the landscape overlay supplies a valid origin and the merged config loads', async () => {
     // Arrange
-    delete process.env.ATOMI_ERROR_PORTAL__URL;
+    Reflect.deleteProperty(process.env, 'ATOMI_ERROR_PORTAL__URL');
 
     // Act
     const cfg = await load();
@@ -37,6 +37,7 @@ describe('errorPortal.url config', () => {
 
   for (const bad of [
     'https://errors.atomi.cloud/',
+    'https://user:pw@errors.atomi.cloud',
     'https://errors.atomi.cloud/docs',
     'https://errors.atomi.cloud?x=1',
     'https://errors.atomi.cloud#frag',
@@ -58,7 +59,7 @@ describe('errorPortal.url config', () => {
 
   test('fails at start when no landscape overlay provides it (base holds no value)', async () => {
     // Arrange
-    delete process.env.ATOMI_ERROR_PORTAL__URL;
+    Reflect.deleteProperty(process.env, 'ATOMI_ERROR_PORTAL__URL');
     const loader = new ConfigLoader('ATOMI_', '__', ['config/app/config.yaml'], RootConfig);
 
     // Act
@@ -66,5 +67,49 @@ describe('errorPortal.url config', () => {
 
     // Assert
     await p.should.be.rejected();
+  });
+});
+
+describe('landscape-aware validation of the merged config', () => {
+  const loadIn = (landscapeFile: string) =>
+    new ConfigLoader('ATOMI_', '__', ['config/app/config.yaml', landscapeFile], RootConfig).load();
+
+  test('plain http errorPortal.url is refused outside the local landscape', async () => {
+    // Arrange
+    process.env.ATOMI_ERROR_PORTAL__URL = 'http://errors.example.test';
+
+    // Act
+    const p = loadIn('config/app/pichu.config.yaml');
+
+    // Assert
+    await p.should.be.rejected();
+  });
+
+  test('https errorPortal.url is accepted in a serving landscape', async () => {
+    // Arrange
+    process.env.ATOMI_ERROR_PORTAL__URL = 'https://errors.example.test';
+
+    // Act
+    const cfg = await loadIn('config/app/pichu.config.yaml');
+
+    // Assert
+    cfg.errorPortal.url.should.equal('https://errors.example.test');
+  });
+
+  test('the kv.live endpoint is required and must be host:port', async () => {
+    // Arrange
+    const saved = process.env.ATOMI_KV__LIVE__ENDPOINTS__0;
+    process.env.ATOMI_KV__LIVE__ENDPOINTS__0 = 'no-port';
+
+    // Act
+    const p = load();
+
+    // Assert
+    try {
+      await p.should.be.rejected();
+    } finally {
+      if (saved === undefined) Reflect.deleteProperty(process.env, 'ATOMI_KV__LIVE__ENDPOINTS__0');
+      else process.env.ATOMI_KV__LIVE__ENDPOINTS__0 = saved;
+    }
   });
 });

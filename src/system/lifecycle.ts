@@ -87,10 +87,7 @@ class Lifecycle {
   shutdown(code = 0): Promise<void> {
     this.#shutdown ??= (async () => {
       this.#ac.abort();
-      await bounded(
-        Promise.race([Promise.allSettled([...this.#inflight]), this.#finished]),
-        this.#drainMs,
-      );
+      await bounded(Promise.race([Promise.allSettled([...this.#inflight]), this.#finished]), this.#drainMs);
       for (const c of [...this.#closers].reverse()) {
         try {
           const r = await bounded(c.close(), this.#closeMs);

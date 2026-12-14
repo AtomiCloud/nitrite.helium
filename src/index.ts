@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Cli } from './cli/cli.ts';
+import { Cli, CliAbort } from './cli/cli.ts';
 import pinoCaller from 'pino-caller';
 
 import { RootConfig } from './config/root.config';
@@ -64,19 +64,37 @@ const authenticator = new Authenticator(logger, mobileSearchCore);
 const getter = new Get(searchBuilder);
 const zinc = new ZincAdapter(loadZinc(cfg.zinc, auth), utility);
 const checker = new Checker(zinc, zincDate);
-const populator = new Populator(cfg.app.populator, logger, searchBuilder, zincDate);
+const populator = new Populator(cfg.app.populator, logger, searchBuilder, zincDate, lifecycle);
 const releaseBoost = new ReleaseBoost(
   kv.get('live')!,
   logger,
   cfg.app.populator.boostHours,
   cfg.app.populator.releases ?? [],
 );
-const updater = new Updater(zinc, zincDate, checker, logger, populator, releaseBoost);
+const updater = new Updater(zinc, zincDate, checker, logger, populator, releaseBoost, lifecycle);
 
-const refunder = new Refunder(logger, zinc);
-const reverter = new Reverter(logger, zinc);
+const refunder = new Refunder(logger, zinc, lifecycle);
+const reverter = new Reverter(logger, zinc, lifecycle);
 
-const cli = new Cli(logger, cfg, zincDate, watcher, getter, updater, refunder, reverter, streamer, authenticator, lifecycle);
+const cli = new Cli(
+  logger,
+  cfg,
+  zincDate,
+  watcher,
+  getter,
+  updater,
+  refunder,
+  reverter,
+  streamer,
+  authenticator,
+  lifecycle,
+);
 
-// tracked so a SIGTERM drains the running command (bounded) before Redis closes and traces flush
-await lifecycle.track(cli.start());
+// tracked so a SIGTERM drains the running command (bounded) before Redis closes and traces flush.
+// Any escaped failure still exits nonzero through cleanup.
+await lifecycle.track(
+  cli.start().catch(async (e: unknown) => {
+    if (!(e instanceof CliAbort)) logger.error({ err: e }, 'Unhandled command failure');
+    await lifecycle.exit(1);
+  }),
+);

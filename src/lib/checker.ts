@@ -35,7 +35,11 @@ class Checker {
       return this.schedules.Latest().andThen(async latest => {
         const latestDate = latest == null ? today : this.zincDate.from(latest);
         if (latest == null || latestDate < today)
-          return Ok<CheckResult, DependencyError>({ from: today, to, open: new Set<string>() });
+          return Ok<CheckResult, DependencyError>({
+            from: today,
+            to,
+            open: new Set<string>(),
+          });
 
         return this.schedules.Range(this.zincDate.to(today), latest).map(rows => {
           const open = new Set(

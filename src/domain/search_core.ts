@@ -5,14 +5,14 @@ import { stringify } from 'node:querystring';
 import type { SearcherConfig } from '../config/searcher.config.ts';
 import type { From, TrainSchedule } from './interface.ts';
 import { randomIp } from '../util/random_ip.ts';
-import { type MainPageToken, type Parsed, type ProxyToken, parseMainPage, parseTripFormPage, parseTripResponse } from './vendor_parse.ts';
-
-// Vendor shape changes are expected failures: parsing is pure and returns a Parsed value; this is the one
-// place that turns it into the rejection the searcher contract (IScheduleSearcher) already uses.
-const unwrap = <T>(p: Parsed<T>): T => {
-  if (!p.ok) throw p.error;
-  return p.value;
-};
+import {
+  type MainPageToken,
+  type ProxyToken,
+  parseMainPage,
+  parseTripFormPage,
+  parseTripResponse,
+} from './vendor_parse.ts';
+import { andThen, attempt, type SearchResult } from './search_result.ts';
 
 // Optional X-Real-IP header (rotates KTMB's rate-limit bucket when spoofing).
 const realIp = (spoofIp: boolean): Record<string, string> => (spoofIp ? { 'X-Real-IP': randomIp() } : {});
@@ -81,7 +81,7 @@ class SearchCore {
     return fetchCookie(fetch);
   }
 
-  async mainKTMBPage(proxy?: string, spoofIp = false, fetcher: Fetcher = f): Promise<MainPageToken> {
+  async mainKTMBPage(proxy?: string, spoofIp = false, fetcher: Fetcher = f): Promise<SearchResult<MainPageToken>> {
     const referer = 'https://online.ktmb.com.my/';
     const init = {
       headers: {
@@ -93,10 +93,12 @@ class SearchCore {
       proxy,
       method: 'GET',
     };
-    const resp = await fetcher('https://shuttleonline.ktmb.com.my/Home/Shuttle', init);
-    const text = await resp.text();
+    const body = await attempt(
+      async () => (await fetcher('https://shuttleonline.ktmb.com.my/Home/Shuttle', init)).text(),
+      'KTMB main page',
+    );
 
-    return unwrap(parseMainPage(text));
+    return andThen(body, text => parseMainPage(text));
   }
 
   async proxyKTMBPost(
@@ -108,7 +110,7 @@ class SearchCore {
     proxy?: string,
     spoofIp = false,
     fetcher: Fetcher = f,
-  ): Promise<ProxyToken> {
+  ): Promise<SearchResult<ProxyToken>> {
     const d = moment.utc(date).format('D MMM YYYY');
 
     const referer = 'https://shuttleonline.ktmb.com.my/Home/Shuttle';
@@ -141,10 +143,11 @@ class SearchCore {
       method: 'POST',
     };
 
-    const resp = await fetcher('https://shuttleonline.ktmb.com.my/ShuttleTrip', init);
-
-    const t = await resp.text();
-    return unwrap(parseTripFormPage(t));
+    const body = await attempt(
+      async () => (await fetcher('https://shuttleonline.ktmb.com.my/ShuttleTrip', init)).text(),
+      'KTMB trip form',
+    );
+    return andThen(body, t => parseTripFormPage(t));
   }
 
   async getData(
@@ -155,7 +158,7 @@ class SearchCore {
     proxy?: string,
     spoofIp = false,
     fetcher: Fetcher = f,
-  ): Promise<TrainSchedule[]> {
+  ): Promise<SearchResult<TrainSchedule[]>> {
     const DepartDate = moment.utc(date).format('YYYY-MM-DD');
 
     const referer = 'https://shuttleonline.ktmb.com.my/ShuttleTrip';
@@ -179,12 +182,13 @@ class SearchCore {
       method: 'POST',
     };
 
-    const r = await fetcher('https://shuttleonline.ktmb.com.my/ShuttleTrip/Trip', init);
-
-    const text = await r.text();
-    const parsed = parseTripResponse(text);
-    if (!parsed.ok) this.#logger.error({ reason: parsed.error.reason }, 'Unexpected response shape from KTMB');
-    return unwrap(parsed);
+    const body = await attempt(
+      async () => (await fetcher('https://shuttleonline.ktmb.com.my/ShuttleTrip/Trip', init)).text(),
+      'KTMB trips',
+    );
+    const parsed = await andThen(body, text => parseTripResponse(text));
+    if (!parsed.ok) this.#logger.error({ reason: parsed.error.message }, 'Unexpected response from KTMB');
+    return parsed;
   }
 }
 

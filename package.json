@@ -2,11 +2,13 @@
   "name": "helium",
   "module": "src/index.ts",
   "devDependencies": {
+    "@biomejs/biome": "1.9.4",
     "@types/core-js": "^2.5.8",
     "@types/js-yaml": "^4.0.9",
     "@types/lodash": "^4.14.202",
     "@types/should": "^13.0.0",
     "bun-types": "latest",
+    "knip": "^6.56.0",
     "should": "^13.2.3",
     "typescript-json-schema": "^0.62.0"
   },

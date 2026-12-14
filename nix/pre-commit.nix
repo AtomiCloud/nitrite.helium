@@ -21,11 +21,31 @@ pre-commit-lib.run {
     a-biome = {
       enable = true;
       name = "Biome Lint";
-      entry = "${packages.biome}/bin/biome lint --write";
+      entry = "./node_modules/.bin/biome lint --write";
       files = ".*ts$";
       excludes = [ ".*/src/lib/zinc/.*" ];
       language = "system";
       pass_filenames = true;
+    };
+
+    a-deadcode = {
+      enable = true;
+      name = "Knip Repo Deadcode";
+      description = "Report repo dead code with Knip (advisory until the findings are cleared)";
+      entry = "./node_modules/.bin/knip --config knip.json --no-exit-code";
+      files = "(^package\\.json$|^tsconfig\\.json$|^knip\\.json$|\\.ts$)";
+      language = "system";
+      pass_filenames = false;
+    };
+
+    a-deadcode-production = {
+      enable = true;
+      name = "Knip Production Deadcode";
+      description = "Report production dead code from src/index.ts with Knip (advisory until the findings are cleared)";
+      entry = "./node_modules/.bin/knip --config knip.production.json --no-exit-code";
+      files = "(^package\\.json$|^tsconfig\\.json$|^knip\\.production\\.json$|\\.ts$)";
+      language = "system";
+      pass_filenames = false;
     };
 
     a-infisical = {

@@ -30,7 +30,6 @@ let
           treefmt
           gitlint
           shellcheck
-          biome
 
           # language
           bun;

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["src/index.ts", "src/**/*.test.ts", "scripts/live/*.ts"],
+  "project": ["src/**/*.ts", "scripts/**/*.ts"],
+  "ignore": ["src/lib/zinc/**"],
+  "includeEntryExports": true,
+  "ignoreDependencies": ["pino-pretty"]
+}

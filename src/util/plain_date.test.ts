@@ -53,3 +53,36 @@ describe('PlainDate', () => {
     PlainDate.ofInstant(instant, 'America/Los_Angeles').iso().should.equal('2026-12-14');
   });
 });
+
+describe('PlainDate low years, leap centuries and bounds (no 19xx mapping)', () => {
+  test('arithmetic in years 1-99 stays in those years', () => {
+    // Arrange
+    const first = PlainDate.of(1, 1, 1)!;
+
+    // Act / Assert
+    first.addDays(1).iso().should.equal('0001-01-02');
+    first.addDays(364).iso().should.equal('0001-12-31');
+    first.addDays(365).iso().should.equal('0002-01-01');
+    PlainDate.of(99, 12, 31)!.addDays(1).iso().should.equal('0100-01-01');
+    first.daysUntil(PlainDate.of(1, 1, 2)!).should.equal(1);
+    first.endOfMonthAfter(1).iso().should.equal('0001-02-28');
+    PlainDate.of(4, 1, 31)!.endOfMonthAfter(1).iso().should.equal('0004-02-29');
+  });
+
+  test('leap-century rules: 1900 and 2100 are not leap, 2000 and 400 are', () => {
+    // Arrange / Act / Assert
+    (PlainDate.of(1900, 2, 29) === undefined).should.be.true();
+    (PlainDate.of(2100, 2, 29) === undefined).should.be.true();
+    (PlainDate.of(2000, 2, 29) !== undefined).should.be.true();
+    (PlainDate.of(400, 2, 29) !== undefined).should.be.true();
+    PlainDate.of(1900, 2, 28)!.addDays(1).iso().should.equal('1900-03-01');
+    PlainDate.of(2000, 2, 28)!.addDays(1).iso().should.equal('2000-02-29');
+  });
+
+  test('arithmetic that leaves 0001-01-01..9999-12-31 throws instead of producing an out-of-range value', () => {
+    // Arrange / Act / Assert
+    (() => PlainDate.of(1, 1, 1)!.addDays(-1)).should.throw(RangeError);
+    (() => PlainDate.of(9999, 12, 31)!.addDays(1)).should.throw(RangeError);
+    (() => PlainDate.of(9999, 12, 1)!.endOfMonthAfter(1)).should.throw(RangeError);
+  });
+});

@@ -88,7 +88,8 @@ class LogtoAuth implements Auth {
     const token = json.access_token;
     const ttl = json.expires_in;
     if (typeof token !== 'string' || !token) throw new Error('logto token response has no access_token');
-    if (typeof json.token_type === 'string' && json.token_type.toLowerCase() !== 'bearer')
+    // token_type is optional, but when the reply supplies it, it must be the string "bearer"
+    if ('token_type' in json && (typeof json.token_type !== 'string' || json.token_type.toLowerCase() !== 'bearer'))
       throw new Error('logto token response has unsupported token_type');
     if (typeof ttl !== 'number' || !Number.isFinite(ttl) || ttl <= 0 || ttl > MAX_TTL_S)
       throw new Error('logto token response has no valid expires_in');

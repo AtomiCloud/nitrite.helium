@@ -69,3 +69,33 @@ describe('Watcher outcomes', () => {
     o.ok.should.be.false();
   });
 });
+
+describe('Watcher stop between the awaits', () => {
+  test('a stop requested during the search prevents the publish', async () => {
+    // Arrange
+    let published = 0;
+    const lc = new Lifecycle({ exit: () => {}, log: () => {} });
+    const builder = {
+      BuildStateless: async () => ({
+        Search: async () => {
+          void lc.shutdown(); // stop arrives while the search is in flight
+          return { ok: true as const, value: [] };
+        },
+      }),
+    } as unknown as SearcherBuilder;
+    const redis = {
+      publish: async () => {
+        published++;
+        return 1;
+      },
+    } as unknown as import('ioredis').default;
+    const w = new Watcher({ delay: 0 }, log, redis, builder, new ZincDate(), lc);
+
+    // Act
+    const o = await w.Watch(day, Date.now(), 60, 'JToW');
+
+    // Assert
+    published.should.equal(0);
+    (o.ok && o.interrupted === true).should.be.true();
+  });
+});

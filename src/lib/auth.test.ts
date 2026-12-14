@@ -452,3 +452,32 @@ describe('explicit config and reply types are validated, not coerced', () => {
     }
   });
 });
+
+describe('optional-field behaviour is defined and malformed supplied values are rejected', () => {
+  test('an explicit empty TIMEOUT_SECONDS is an error; unset or blank string overrides keep the configured value', () => {
+    // Arrange / Act / Assert
+    (() => applyAuthEnv(cfg, { NITRITE_AUTH__TIMEOUT_SECONDS: '' })).should.throw(/TIMEOUT_SECONDS/);
+    applyAuthEnv(cfg, {}).timeoutSeconds!.should.equal(cfg.timeoutSeconds);
+    applyAuthEnv(cfg, { NITRITE_AUTH__SCOPES: '' }).scopes!.should.equal(cfg.scopes);
+  });
+
+  test('a present token_type must be the string "bearer"; absent is allowed', async () => {
+    // Arrange
+    const withType = (t: unknown) =>
+      new Response(JSON.stringify({ access_token: 't', token_type: t, expires_in: 60 }), { status: 200 });
+    const absent = new Response(JSON.stringify({ access_token: 't', expires_in: 60 }), { status: 200 });
+
+    // Act
+    const bad = [];
+    for (const t of [123, null, true, ['bearer'], {}, 'mac']) {
+      bad.push(await errOf(new LogtoAuth(cfg, async () => withType(t))));
+    }
+    const ok1 = await new LogtoAuth(cfg, async () => absent).Token();
+    const ok2 = await new LogtoAuth(cfg, async () => withType('Bearer')).Token();
+
+    // Assert
+    for (const e of bad) e!.message.should.containEql('token_type');
+    ok1.should.equal('t');
+    ok2.should.equal('t');
+  });
+});

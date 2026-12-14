@@ -26,7 +26,10 @@ export class LogtoConfig {
   timeoutSeconds?: number;
 }
 
-// Overlay shared NITRITE_AUTH__* env (same names as tin). Empty values ignored.
+// Overlay shared NITRITE_AUTH__* env (same names as tin).
+// Optional-field rule: an unset string override (or an empty one, e.g. an optional Secret key that is blank)
+// means "not supplied" and the configured value stays. TIMEOUT_SECONDS is different: if the variable is
+// present at all it must be a valid number, so even an explicit empty value is an error, never a silent fallback.
 export const MAX_TIMEOUT_S = 300;
 const validTimeout = (t: number): boolean => Number.isFinite(t) && t > 0 && t <= MAX_TIMEOUT_S;
 
@@ -38,7 +41,7 @@ export const applyAuthEnv = (c: LogtoConfig, env: Record<string, string | undefi
   out.clientSecret = v('CLIENT_SECRET') ?? c.clientSecret;
   out.resource = v('RESOURCE') ?? c.resource;
   out.scopes = v('SCOPES') ?? c.scopes;
-  const raw = v('TIMEOUT_SECONDS');
+  const raw = env.NITRITE_AUTH__TIMEOUT_SECONDS;
   if (raw !== undefined) {
     // explicitly supplied: a malformed value is an error, never a silent fallback
     const t = /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : Number.NaN;

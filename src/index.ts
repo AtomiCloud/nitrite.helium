@@ -46,16 +46,11 @@ const logger = pinoCaller(baseLogger);
 // The entry point owns shutdown: stop new work, bounded drain, close Redis, flush traces, exit.
 lifecycle.onClose('telemetry', () => otel.shutdown());
 lifecycle.install();
-// Ready only after the merged config validated; unready the moment a stop begins.
-const ready = new ReadyFile(process.env.HELIUM_READY_FILE);
-ready.mark();
-lifecycle.onStop(() => ready.clear());
-lifecycle.onClose('ready-file', async () => ready.clear());
-
-// Start DI
+// Start DI. Validate the FINAL Logto binding first (it throws on a bad binding), so a failed start never
+// opens a Redis connection or publishes readiness.
+const auth: Auth = new LogtoAuth(applyAuthEnv(cfg.auth.logto));
 const kv = loadRedis(cfg);
 for (const [name, client] of kv) lifecycle.onClose(`redis:${name}`, () => client.quit());
-const auth: Auth = new LogtoAuth(applyAuthEnv(cfg.auth.logto));
 const zincDate = new ZincDate();
 const searchCore = new SearchCore(cfg.app.searcher, logger);
 const mobileSearchCore = new MobileSearchCore(cfg.app.searcher, logger);
@@ -95,6 +90,12 @@ const cli = new Cli(
   authenticator,
   lifecycle,
 );
+
+// Ready only once every dependency above constructed and validated; unready the moment a stop begins.
+const ready = new ReadyFile(process.env.HELIUM_READY_FILE);
+lifecycle.onStop(() => ready.clear());
+lifecycle.onClose('ready-file', async () => ready.clear());
+ready.mark();
 
 // tracked so a SIGTERM drains the running command (bounded) before Redis closes and traces flush.
 // Any escaped failure still exits nonzero through cleanup.

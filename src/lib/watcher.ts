@@ -41,6 +41,8 @@ class Watcher {
 
       let reason: string | undefined;
       const sch = await a.Search(f, d);
+      // the publish is a new effect: not started once a stop was requested during the search
+      if (this.lifecycle.stopping) break;
       if (sch.ok) {
         try {
           await this.redis.publish(key, JSON.stringify(toTiming(sch.value)));

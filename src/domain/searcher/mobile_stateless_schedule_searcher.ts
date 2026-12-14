@@ -1,5 +1,6 @@
 import type { From, IScheduleSearcher, TrainSchedule } from '../interface.ts';
 import type { MobileSearchCore, StationMap } from '../mobile_search_core.ts';
+import { andThen, ok, type SearchResult } from '../search_result.ts';
 
 /**
  * Mobile, stateless: every poll runs Search then Trip. Stations rarely change,
@@ -15,10 +16,19 @@ class MobileStatelessScheduleSearcher implements IScheduleSearcher {
     private readonly spoofIp = false,
   ) {}
 
-  async Search(from: From, date: Date): Promise<TrainSchedule[]> {
-    if (this.#stations == null) this.#stations = await this.core.stations(this.userData, this.proxy, this.spoofIp);
-    const searchData = await this.core.search(this.userData, from, date, this.#stations, this.proxy, this.spoofIp);
-    return this.core.trip(this.userData, date, searchData, this.proxy, this.spoofIp);
+  async #stationMap(): Promise<SearchResult<StationMap>> {
+    if (this.#stations != null) return ok(this.#stations);
+    const s = await this.core.stations(this.userData, this.proxy, this.spoofIp);
+    if (s.ok) this.#stations = s.value;
+    return s;
+  }
+
+  async Search(from: From, date: Date): Promise<SearchResult<TrainSchedule[]>> {
+    return andThen(this.#stationMap(), stations =>
+      andThen(this.core.search(this.userData, from, date, stations, this.proxy, this.spoofIp), searchData =>
+        this.core.trip(this.userData, date, searchData, this.proxy, this.spoofIp),
+      ),
+    );
   }
 }
 

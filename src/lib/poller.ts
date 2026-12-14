@@ -45,9 +45,9 @@ class Poller {
       const elapsed = Date.now() - startTime;
       if (elapsed >= durationMs) break;
 
-      try {
-        const sch = await searcher.Search(from, d);
-        const timing = toTiming(sch);
+      const res = await searcher.Search(from, d);
+      if (res.ok) {
+        const timing = toTiming(res.value);
         polls++;
         failureCount = 0;
 
@@ -62,9 +62,8 @@ class Poller {
             this.logger.warn({ err: e, label, key }, 'Failed to publish schedule to redis');
           }
         }
-      } catch (e) {
-        const message = e instanceof Error ? e.message : String(e);
-        this.logger.error({ err: e, label, message }, 'Failed to poll schedule');
+      } else {
+        this.logger.error({ label, message: res.error.message }, 'Failed to poll schedule');
         failureCount++;
         fails++;
         if (failureCount > 10) {

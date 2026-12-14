@@ -1,3 +1,5 @@
+import type { SearchResult } from './search_result.ts';
+
 interface TrainSchedule {
   train_service: string;
   departure_time: string;
@@ -9,11 +11,11 @@ interface TrainSchedule {
 type From = 'JToW' | 'WToJ';
 
 interface IScheduleSearcher {
-  Search(from: From, date: Date): Promise<TrainSchedule[]>;
+  Search(from: From, date: Date): Promise<SearchResult<TrainSchedule[]>>;
 }
 
 interface IFixedScheduleSearcher {
-  Search(): Promise<TrainSchedule[]>;
+  Search(): Promise<SearchResult<TrainSchedule[]>>;
 }
 
 type SearcherMode = 'web' | 'mobile';

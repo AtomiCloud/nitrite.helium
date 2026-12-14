@@ -1,5 +1,5 @@
 import type { Auth } from './interfaces.ts';
-import type { LogtoConfig } from '../config/auth/logto.config.ts';
+import { type LogtoConfig, validateLogtoBinding } from '../config/auth/logto.config.ts';
 import { InMemoryTokenCache, type TokenCache } from './token_cache.ts';
 
 const SKEW_MS = 30_000;
@@ -28,9 +28,8 @@ class LogtoAuth implements Auth {
     private readonly now: () => number = () => Date.now(),
     private readonly cache: TokenCache = new InMemoryTokenCache(),
   ) {
-    if (!config.tokenEndpoint) throw new Error('auth.logto.tokenEndpoint is required');
-    if (!config.clientId || !config.clientSecret) throw new Error('auth.logto.clientId and clientSecret are required');
-    if (!config.resource?.trim()) throw new Error('auth.logto.resource (the Zinc API audience) is required');
+    const problems = validateLogtoBinding(config);
+    if (problems.length > 0) throw new Error(problems.join('; '));
   }
 
   async Token(): Promise<string> {
@@ -74,7 +73,10 @@ class LogtoAuth implements Auth {
     }
     let json: Record<string, unknown> = {};
     try {
-      json = JSON.parse(text);
+      const parsed: unknown = JSON.parse(text);
+      // the reply must be an object; arrays/null/scalars are treated as an unparseable body
+      if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed))
+        json = parsed as Record<string, unknown>;
     } catch {
       // non-JSON body; ignore content (could echo secrets)
     }

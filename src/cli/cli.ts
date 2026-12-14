@@ -13,6 +13,16 @@ import type { Streamer, WatchEntry } from '../lib/streamer.ts';
 import type { Authenticator } from '../lib/authenticator.ts';
 import type { From, StreamSpec } from '../domain/interface.ts';
 import type { Lifecycle } from '../system/lifecycle.ts';
+import { EffectPolicy } from '../lib/effect_policy.ts';
+import type { JobOutcome } from '../lib/outcome.ts';
+
+/** Thrown after `err()` has scheduled the (cleanup-routed) nonzero exit, to stop the command. */
+class CliAbort extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'CliAbort';
+  }
+}
 
 class Cli {
   constructor(
@@ -29,9 +39,25 @@ class Cli {
     private readonly lifecycle: Lifecycle,
   ) {}
 
+  // Every error exit goes through cleanup (drain, Redis close, trace flush) with a nonzero code.
   err(message: string): never {
     this.logger.error(message);
-    return process.exit(1);
+    void this.lifecycle.exit(1);
+    throw new CliAbort(message);
+  }
+
+  private get policy(): EffectPolicy {
+    return new EffectPolicy(this.cfg.app.landscape, this.cfg.app.allowLocalEffects ?? false);
+  }
+
+  private requireEffects(action: string): void {
+    const why = this.policy.denial(action);
+    if (why != null) this.err(why);
+  }
+
+  private exitWith(o: JobOutcome): Promise<void> {
+    if (!o.ok) this.logger.error({ reason: o.reason }, 'Command failed');
+    return this.lifecycle.exit(o.ok ? 0 : 1);
   }
 
   // -d targets: array of {date, from}. The "what to poll".
@@ -48,7 +74,9 @@ class Cli {
       const o = r as Record<string, unknown>;
       if (typeof o.date !== 'string') this.err(`Target #${idx}: 'date' is required (dd-mm-yyyy)`);
       if (o.from !== 'JToW' && o.from !== 'WToJ') this.err(`Target #${idx}: 'from' must be 'JToW' or 'WToJ'`);
-      return { d: this.zincDate.from(o.date), from: o.from };
+      const d = this.zincDate.tryFrom(o.date);
+      if (d === undefined) this.err(`Target #${idx}: date must be a real dd-mm-yyyy date`);
+      return { d, from: o.from };
     });
   }
 
@@ -113,9 +141,9 @@ class Cli {
       .description('Poll Schedules to update database on which schedules are available')
       .action(async () => {
         this.logger.info('Starting updating schedule');
-        await this.updater.Update();
-        this.logger.info('Completed updating schedule');
-        await this.lifecycle.exit(0);
+        const outcome = await this.updater.Update();
+        this.logger.info({ ok: outcome.ok }, 'Completed updating schedule');
+        await this.exitWith(outcome);
       });
 
     program
@@ -132,16 +160,16 @@ class Cli {
       .command('refunder')
       .description('Initiate Refund Process')
       .action(async () => {
-        await this.refunder.Refund();
-        await this.lifecycle.exit(0);
+        this.requireEffects('refunder');
+        await this.exitWith(await this.refunder.Refund());
       });
 
     program
       .command('reverter')
       .description('Initiate Reverting Process')
       .action(async () => {
-        await this.reverter.Revert();
-        await this.lifecycle.exit(0);
+        this.requireEffects('reverter');
+        await this.exitWith(await this.reverter.Revert());
       });
 
     program
@@ -152,10 +180,13 @@ class Cli {
         if (from == null) this.err('From is required');
         if (from !== 'JToW' && from !== 'WToJ') this.err("From must be either 'JToW' or 'WToJ'");
 
-        const d = this.zincDate.from(date);
+        const d = this.zincDate.tryFrom(date);
+        if (d === undefined) this.err(`Date must be a real dd-mm-yyyy date, got ${date}`);
         const f = from as 'JToW' | 'WToJ';
 
-        const out = await this.getter.Get(d, f);
+        const got = await this.getter.Get(d, f);
+        if (!got.ok) this.err(`Get failed: ${got.error.message}`);
+        const out = got.value;
 
         this.logger.info({ length: out.length }, 'Length obtained');
 
@@ -201,6 +232,8 @@ class Cli {
             const specs = this.parseSettings(settings);
             if (targets.length === 0) this.err('No targets provided (-d)');
             if (specs.length === 0) this.err('No settings provided (-s)');
+            // a mobile stream uses a live KTMB session token (the real account)
+            if (specs.some(s => s.mode === 'mobile')) this.requireEffects('multi-watch with mobile streams');
 
             // commutative cross product: every target polled by every setting
             const entries: WatchEntry[] = targets.flatMap(t => specs.map(spec => ({ d: t.d, from: t.from, spec })));
@@ -230,12 +263,13 @@ class Cli {
       .option('-f, --from <from>', "Direction to poll, either 'JToW' or 'WToJ'")
       .option('-i, --interval <interval>', 'Interval to poll in seconds, default 180')
       .action(async ({ date, from, interval }: { date: string; from: string; interval: string }) => {
-        await tracer.startActiveSpan('watch', async span => {
+        const outcome = await tracer.startActiveSpan('watch', async (span): Promise<JobOutcome> => {
           if (date == null) this.err('Date is required, -d <dd-mm-yyyy>');
           if (from == null) this.err('From is required, -f <JToW|WToJ>');
           if (interval == null) this.err('Interval is required, -i <seconds>');
 
-          const d = this.zincDate.from(date);
+          const d = this.zincDate.tryFrom(date);
+          if (d === undefined) this.err(`Date must be a real dd-mm-yyyy date, got ${date}`);
           const i = Number.parseInt(interval);
           const f = from as 'JToW' | 'WToJ';
 
@@ -243,10 +277,11 @@ class Cli {
           if (from !== 'JToW' && from !== 'WToJ') this.err("From must be either 'JToW' or 'WToJ'");
           const now = Date.now();
           this.logger.info({ date, from, interval }, 'Starting watch');
-          await this.watcher.Watch(d, now, i, f);
+          const o = await this.watcher.Watch(d, now, i, f);
           span.end();
+          return o;
         });
-        await this.lifecycle.exit(0);
+        await this.exitWith(outcome);
       });
 
     program
@@ -268,13 +303,16 @@ class Cli {
           out?: string;
           proxy?: string;
         }) => {
+          this.requireEffects('login');
           if (email == null) this.err('Email is required, -e <email>');
           if (password == null) this.err('Password is required, -p <password>');
           const outFile = out ?? 'ktmb.token';
-          try {
-            await this.authenticator.Login(email, password, outFile, proxy);
-          } catch (e) {
-            const message = e instanceof Error ? e.message : String(e);
+          const login = await this.authenticator.Login(email, password, outFile, proxy).catch((e: unknown) => ({
+            ok: false as const,
+            error: { message: e instanceof Error ? e.message : String(e) },
+          }));
+          if (!login.ok) {
+            const message = login.error.message;
             if (/multiple login/i.test(message)) {
               this.err(
                 'Login failed: this account already has an active KTMB session (only one session per ' +
@@ -292,4 +330,4 @@ class Cli {
   }
 }
 
-export { Cli };
+export { Cli, CliAbort };

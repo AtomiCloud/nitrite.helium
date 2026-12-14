@@ -15,7 +15,14 @@ const cfg: LogtoConfig = {
 };
 
 const ok = (token: string, ttl = 3600) =>
-  new Response(JSON.stringify({ access_token: token, token_type: 'Bearer', expires_in: ttl }), { status: 200 });
+  new Response(
+    JSON.stringify({
+      access_token: token,
+      token_type: 'Bearer',
+      expires_in: ttl,
+    }),
+    { status: 200 },
+  );
 
 const errOf = async (a: LogtoAuth): Promise<Error | undefined> =>
   a.Token().then(
@@ -159,10 +166,16 @@ describe('LogtoAuth', () => {
   });
 
   const bad: Record<string, () => Response> = {
-    '401 json': () => new Response(JSON.stringify({ error: 'invalid_client' }), { status: 401 }),
+    '401 json': () =>
+      new Response(JSON.stringify({ error: 'invalid_client' }), {
+        status: 401,
+      }),
     '500 html echoing secret': () => new Response(`<html>${SECRET}</html>`, { status: 500 }),
     'bad json': () => new Response('nope', { status: 200 }),
-    'no token': () => new Response(JSON.stringify({ token_type: 'Bearer', expires_in: 5 }), { status: 200 }),
+    'no token': () =>
+      new Response(JSON.stringify({ token_type: 'Bearer', expires_in: 5 }), {
+        status: 200,
+      }),
     'no expiry': () => new Response(JSON.stringify({ access_token: 't', token_type: 'Bearer' }), { status: 200 }),
     'wrong type': () =>
       new Response(JSON.stringify({ access_token: 't', token_type: 'mac', expires_in: 5 }), { status: 200 }),
@@ -205,7 +218,11 @@ describe('LogtoAuth', () => {
     (() => new LogtoAuth({ ...cfg, clientId: '' })).should.throw();
     (() => new LogtoAuth({ ...cfg, resource: '' })).should.throw(/resource/);
     (() => new LogtoAuth({ ...cfg, resource: '   ' })).should.throw(/resource/);
-    (() => new LogtoAuth({ ...cfg, resource: undefined as unknown as string })).should.throw(/resource/);
+    (() =>
+      new LogtoAuth({
+        ...cfg,
+        resource: undefined as unknown as string,
+      })).should.throw(/resource/);
   });
 });
 
@@ -256,8 +273,23 @@ describe('LogtoAuth response-reflects-secret and timing', () => {
     // Arrange
     const makers = [
       () => new Response(JSON.stringify({ error: SECRET, error_description: SECRET }), { status: 400 }),
-      () => new Response(JSON.stringify({ error: 'invalid_client', error_description: SECRET }), { status: 401 }),
-      () => new Response(JSON.stringify({ access_token: 't', token_type: SECRET, expires_in: 60 }), { status: 200 }),
+      () =>
+        new Response(
+          JSON.stringify({
+            error: 'invalid_client',
+            error_description: SECRET,
+          }),
+          { status: 401 },
+        ),
+      () =>
+        new Response(
+          JSON.stringify({
+            access_token: 't',
+            token_type: SECRET,
+            expires_in: 60,
+          }),
+          { status: 200 },
+        ),
     ];
 
     for (const mk of makers) {
@@ -272,7 +304,13 @@ describe('LogtoAuth response-reflects-secret and timing', () => {
 
   test('allowlisted OAuth error code is kept, unknown dropped', async () => {
     // Arrange
-    const known = new LogtoAuth(cfg, async () => new Response(JSON.stringify({ error: 'invalid_client' }), { status: 401 }));
+    const known = new LogtoAuth(
+      cfg,
+      async () =>
+        new Response(JSON.stringify({ error: 'invalid_client' }), {
+          status: 401,
+        }),
+    );
     const unknown = new LogtoAuth(cfg, async () => new Response(JSON.stringify({ error: 'weird' }), { status: 400 }));
 
     // Act
@@ -288,7 +326,7 @@ describe('LogtoAuth response-reflects-secret and timing', () => {
     // Arrange
     const a = new LogtoAuth(cfg, async () => {
       const r = new Response('x');
-      (r as any).text = () => Promise.reject(new Error(`reset ${SECRET}`));
+      (r as unknown as { text: () => Promise<string> }).text = () => Promise.reject(new Error(`reset ${SECRET}`));
       return r;
     });
 
@@ -321,5 +359,60 @@ describe('LogtoAuth response-reflects-secret and timing', () => {
 
     // Assert
     second.should.equal('tok2');
+  });
+});
+
+describe('final M2M binding validation', () => {
+  test('rejects non-http(s), credentialed, insecure-remote and malformed endpoints/resources before any network use', () => {
+    // Arrange
+    let called = false;
+    const spy = async () => {
+      called = true;
+      return ok('x');
+    };
+    const bad: Partial<LogtoConfig>[] = [
+      { tokenEndpoint: 'ftp://logto.example.com/oidc/token' },
+      { tokenEndpoint: 'http://logto.example.com/oidc/token' },
+      { tokenEndpoint: 'https://u:p@logto.example.com/oidc/token' },
+      { tokenEndpoint: 'not a url' },
+      { resource: 'api-without-scheme' },
+      { resource: 'https://api.example.com/#frag' },
+    ];
+
+    // Act / Assert
+    for (const b of bad) (() => new LogtoAuth({ ...cfg, ...b }, spy)).should.throw();
+    called.should.be.false();
+  });
+
+  test('accepts https remotes and local/in-cluster http hosts', () => {
+    // Arrange / Act / Assert
+    (() =>
+      new LogtoAuth({
+        ...cfg,
+        tokenEndpoint: 'https://logto.example.com/oidc/token',
+      })).should.not.throw();
+    (() =>
+      new LogtoAuth({
+        ...cfg,
+        tokenEndpoint: 'http://logto/oidc/token',
+      })).should.not.throw();
+    (() =>
+      new LogtoAuth({
+        ...cfg,
+        tokenEndpoint: 'http://auth.nitrite.lvh.me:3001/oidc/token',
+      })).should.not.throw();
+  });
+
+  test('a token reply that is not a JSON object is a sanitized error, not a crash', async () => {
+    // Arrange
+    const replies = ['null', '[]', '"str"', '42'];
+
+    for (const body of replies) {
+      // Act
+      const e = await errOf(new LogtoAuth(cfg, async () => new Response(body, { status: 200 })));
+
+      // Assert
+      e!.message.should.containEql('no access_token');
+    }
   });
 });

@@ -6,7 +6,12 @@ import { Unauthenticated } from './v1/unauthenticated.ts';
 import { Problem } from './problem.ts';
 import type { AppConfig } from '../config/app.config.ts';
 
-const app = { landscape: 'lapras', platform: 'nitrite', service: 'helium', module: 'pollee' } as AppConfig;
+const app = {
+  landscape: 'lapras',
+  platform: 'nitrite',
+  service: 'helium',
+  module: 'pollee',
+} as AppConfig;
 const factory = new DetailFactory({ url: 'https://errors.example.test' }, app);
 
 describe('typeUri', () => {

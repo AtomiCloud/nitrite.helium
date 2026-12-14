@@ -51,7 +51,11 @@ const activeReleases = (releases: ScheduledRelease[], nowSec: number, hours: num
   releases
     .filter(r => releaseProblem(r) === undefined)
     .map(r => ({ r, atSec: Math.floor(Date.parse(r.at) / 1000) }))
-    .map(({ r, atSec }) => ({ r, atSec, untilSec: Math.floor(atSec + hours * 3600) }))
+    .map(({ r, atSec }) => ({
+      r,
+      atSec,
+      untilSec: Math.floor(atSec + hours * 3600),
+    }))
     .filter(({ atSec, untilSec }) => atSec <= nowSec && nowSec < untilSec)
     .map(({ r, untilSec }) => ({ dates: dateRange(r.from, r.to), untilSec }));
 
@@ -93,7 +97,12 @@ class ReleaseBoost {
     if (exps.length === 0) return;
     await this.redis.set(this.key, JSON.stringify({ dates }), 'EX', Math.max(1, Math.max(...exps) - nowSec));
     this.logger.info(
-      { detected, scheduled: scheduled.map(s => s.dates.length), total: exps.length, hours: this.hours },
+      {
+        detected,
+        scheduled: scheduled.map(s => s.dates.length),
+        total: exps.length,
+        hours: this.hours,
+      },
       'Release boost: dates at full power',
     );
   }

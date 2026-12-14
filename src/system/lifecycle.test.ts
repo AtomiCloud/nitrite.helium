@@ -5,7 +5,11 @@ import { Lifecycle } from './lifecycle.ts';
 const mk = (o: ConstructorParameters<typeof Lifecycle>[0] = {}) => {
   const exits: number[] = [];
   const logs: string[] = [];
-  const lc = new Lifecycle({ exit: c => exits.push(c), log: m => logs.push(m), ...o });
+  const lc = new Lifecycle({
+    exit: c => exits.push(c),
+    log: m => logs.push(m),
+    ...o,
+  });
   return { lc, exits, logs };
 };
 
@@ -52,7 +56,9 @@ describe('Lifecycle', () => {
     const { lc, exits } = mk({ drainMs: 5 });
     lc.track(new Promise<void>(() => {}));
     let closed = false;
-    lc.onClose('redis', async () => void (closed = true));
+    lc.onClose('redis', async () => {
+      closed = true;
+    });
 
     // Act
     await lc.shutdown();
@@ -66,7 +72,9 @@ describe('Lifecycle', () => {
     // Arrange
     const { lc, exits, logs } = mk({ closeMs: 5 });
     let flushed = false;
-    lc.onClose('telemetry', async () => void (flushed = true));
+    lc.onClose('telemetry', async () => {
+      flushed = true;
+    });
     lc.onClose('redis', () => new Promise<void>(() => {}));
     lc.onClose('other', async () => {
       throw new Error('boom');

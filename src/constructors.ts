@@ -4,18 +4,20 @@ import type { Auth } from './lib/interfaces.ts';
 import { Api } from './lib/zinc/Api.ts';
 import type { ApiConfig } from './lib/zinc/http-client.ts';
 import type { ZincConfig } from './config/zinc.config.ts';
+import { parseEndpoint } from './config/kv.config.ts';
 
 const loadRedis = (config: RootConfig): Map<string, Redis> => {
   return new Map(
     [...config.kv.entries()].map(([k, v]) => {
-      const endpoint = v.endpoints.get('0');
-      const [host, port] = endpoint?.split(':') as [string, string];
+      const ep = parseEndpoint(v.endpoints.get('0'));
+      if (ep == null) throw new Error(`kv.${k}.endpoints.0 must be host:port`);
+      const { host, port } = ep;
 
       const o: RedisOptions = {
         name: k,
         host,
         db: 0,
-        port: Number.parseInt(port),
+        port,
         autoResubscribe: v.autoResubscribe,
         commandTimeout: v.commandTimeout,
         connectTimeout: v.connectTimeout,

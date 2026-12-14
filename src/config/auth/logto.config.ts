@@ -38,3 +38,38 @@ export const applyAuthEnv = (c: LogtoConfig, env: Record<string, string | undefi
   if (v('TIMEOUT_SECONDS') && Number.isFinite(t) && t > 0) out.timeoutSeconds = t;
   return out;
 };
+
+const isLocalHost = (h: string): boolean =>
+  h === 'localhost' ||
+  h === '127.0.0.1' ||
+  h === '[::1]' ||
+  h.endsWith('.local') ||
+  h.endsWith('.lvh.me') ||
+  !h.includes('.'); // single-label in-cluster service name
+
+/**
+ * Validate the FINAL M2M binding (after the NITRITE_AUTH__* env overlay), before any network use.
+ * Returns human-readable problems; empty when valid. Never includes secret values.
+ */
+export const validateLogtoBinding = (c: LogtoConfig): string[] => {
+  const problems: string[] = [];
+  try {
+    const u = new URL(c.tokenEndpoint);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') problems.push('auth.logto.tokenEndpoint must be http(s)');
+    else if (u.protocol === 'http:' && !isLocalHost(u.hostname))
+      problems.push('auth.logto.tokenEndpoint must be https outside local hosts');
+    if (u.username || u.password) problems.push('auth.logto.tokenEndpoint must not contain credentials');
+  } catch {
+    problems.push('auth.logto.tokenEndpoint must be an absolute URL');
+  }
+  if (!c.clientId?.trim() || !c.clientSecret?.trim())
+    problems.push('auth.logto.clientId and clientSecret are required');
+  try {
+    const r = new URL(c.resource ?? '');
+    if (r.hash) problems.push('auth.logto.resource must not contain a fragment');
+    if (r.username || r.password) problems.push('auth.logto.resource must not contain credentials');
+  } catch {
+    problems.push('auth.logto.resource (the Zinc API audience) must be an absolute URI');
+  }
+  return problems;
+};

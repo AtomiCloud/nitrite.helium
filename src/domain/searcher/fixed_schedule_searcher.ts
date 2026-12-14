@@ -1,3 +1,4 @@
+import type { SearchResult } from '../search_result.ts';
 import type { IFixedScheduleSearcher, TrainSchedule } from '../interface.ts';
 import type { Fetcher, MainPageToken, ProxyToken, SearchCore } from '../search_core.ts';
 
@@ -13,7 +14,7 @@ class FixedScheduleSearcher implements IFixedScheduleSearcher {
     private readonly session?: Fetcher,
   ) {}
 
-  Search(): Promise<TrainSchedule[]> {
+  Search(): Promise<SearchResult<TrainSchedule[]>> {
     return this.searchCore.getData(
       this.main.requestVerificationToken,
       this.proxy.searchData,

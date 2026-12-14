@@ -11,7 +11,7 @@ class DependencyError {
   constructor(
     readonly kind: DependencyErrorKind,
     readonly message: string,
-    /** The upstream failure (transport Problem / exception), preserved for diagnosis. */
+    /** Sanitized reference to the upstream failure (status, type, title, traceId); never the Problem payload. */
     readonly cause: unknown,
   ) {}
 }

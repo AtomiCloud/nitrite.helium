@@ -47,3 +47,19 @@ describe('ZincDate', () => {
     z.to(z.endOfMonthAfter(z.from('31-08-2027'), 6)).should.equal('29-02-2028');
   });
 });
+
+describe('ZincDate validation', () => {
+  test('impossible calendar dates are rejected, not normalised', () => {
+    // Arrange
+    const bad = ['31-02-2027', '29-02-2027', '00-01-2027', '15-13-2027', '1-1-2027', '2027-01-01', 'xx'];
+
+    // Act / Assert
+    for (const s of bad) (z.tryFrom(s) === undefined).should.be.true();
+    (() => z.from('31-02-2027')).should.throw(RangeError);
+  });
+
+  test('valid dates including leap day parse', () => {
+    // Arrange / Act / Assert
+    z.to(z.tryFrom('29-02-2028')!).should.equal('29-02-2028');
+  });
+});

@@ -37,7 +37,9 @@ class DetailFactory {
         status: 500,
         traceId: 'local',
         type: this.uriFor(generic),
-        data: new LocalUnknownError('Error parsed not registered', { original: problem }),
+        data: new LocalUnknownError('Error parsed not registered', {
+          original: problem,
+        }),
       };
     }
     const p: T = JSON.parse(JSON.stringify(problem));

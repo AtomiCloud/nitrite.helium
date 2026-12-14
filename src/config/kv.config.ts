@@ -1,4 +1,12 @@
-import { IsBoolean, IsInt, IsOptional, IsPositive, IsString } from 'class-validator';
+import {
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsPositive,
+  IsString,
+  ValidatorConstraint,
+  type ValidatorConstraintInterface,
+} from 'class-validator';
 
 /**
  * Key-value (signalling / coordination) client. Helium has no cache reads: it publishes schedule
@@ -38,4 +46,28 @@ export class KeyValueConfig {
 
   @IsBoolean()
   readOnly!: boolean;
+}
+
+const ENDPOINT = /^([^\s:/]+):(\d{1,5})$/;
+
+/** Parse `host:port` (port 1-65535). */
+export const parseEndpoint = (s: string | undefined): { host: string; port: number } | undefined => {
+  const m = s === undefined ? null : ENDPOINT.exec(s);
+  if (!m) return undefined;
+  const port = Number.parseInt(m[2], 10);
+  return port >= 1 && port <= 65535 ? { host: m[1], port } : undefined;
+};
+
+/** The composed kv map must hold a usable `live` client: endpoint 0 as host:port. */
+@ValidatorConstraint({ name: 'liveKv', async: false })
+export class LiveKvPresent implements ValidatorConstraintInterface {
+  validate(v: unknown): boolean {
+    if (!(v instanceof Map)) return false;
+    const live = v.get('live') as KeyValueConfig | undefined;
+    return live != null && parseEndpoint(live.endpoints?.get('0')) !== undefined;
+  }
+
+  defaultMessage(): string {
+    return 'kv.live.endpoints.0 is required and must be host:port (1-65535)';
+  }
 }

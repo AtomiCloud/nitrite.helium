@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-
-[ "${DOMAIN}" = '' ] && echo "❌ 'DOMAIN' env var not set" && exit 1
-
-[ "${DOCKER_PASSWORD}" = '' ] && echo "❌ 'DOCKER_PASSWORD' env var not set" && exit 1
-[ "${DOCKER_USER}" = '' ] && echo "❌ 'DOCKER_USER' env var not set" && exit 1
-
-[ "${GITHUB_SHA}" = '' ] && echo "❌ 'GITHUB_SHA' env var not set" && exit 1
-[ "${GITHUB_BRANCH}" = '' ] && echo "❌ 'GITHUB_BRANCH' env var not set" && exit 1
-[ "${GITHUB_REPO_REF}" = '' ] && echo "❌ 'GITHUB_REPO_REF' env var not set" && exit 1
-[ "${CI_DOCKER_IMAGES}" = '' ] && echo "❌ 'CI_DOCKER_IMAGES' env var not set" && exit 1
-
-version="$1"
-
 set -euo pipefail
+
+[ "${DOMAIN:-}" = '' ] && echo "❌ 'DOMAIN' env var not set" && exit 1
+
+[ "${DOCKER_PASSWORD:-}" = '' ] && echo "❌ 'DOCKER_PASSWORD' env var not set" && exit 1
+[ "${DOCKER_USER:-}" = '' ] && echo "❌ 'DOCKER_USER' env var not set" && exit 1
+
+[ "${GITHUB_SHA:-}" = '' ] && echo "❌ 'GITHUB_SHA' env var not set" && exit 1
+[ "${GITHUB_BRANCH:-}" = '' ] && echo "❌ 'GITHUB_BRANCH' env var not set" && exit 1
+[ "${GITHUB_REPO_REF:-}" = '' ] && echo "❌ 'GITHUB_REPO_REF' env var not set" && exit 1
+[ "${CI_DOCKER_IMAGES:-}" = '' ] && echo "❌ 'CI_DOCKER_IMAGES' env var not set" && exit 1
+
+version="${1:-}"
+
 
 echo "🔐 Logging into docker registry..."
 echo "${DOCKER_PASSWORD}" | docker login "${DOMAIN}" -u "${DOCKER_USER}" --password-stdin

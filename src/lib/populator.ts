@@ -1,3 +1,4 @@
+import type { PlainDate } from '../util/plain_date.ts';
 import type { Logger } from 'pino';
 import type { SearcherBuilder } from '../domain/searcher/builder.ts';
 import type { RetrieveResult } from './interfaces.ts';
@@ -5,7 +6,13 @@ import type { PopulatorConfig } from '../config/populator.config.ts';
 import { __ } from '../utility.ts';
 import { ZincDate } from '../util/zinc_date.ts';
 import type { Lifecycle } from '../system/lifecycle.ts';
-import { fail, ok, type SearchFailure, type SearchResult } from '../domain/search_result.ts';
+import type { SearchFailure } from '../domain/search_result.ts';
+
+/** Rows retrieved so far; `failure` is set when the walk stopped early because a call failed. */
+interface Walk {
+  rows: RetrieveResult[];
+  failure?: SearchFailure;
+}
 
 class Populator {
   constructor(
@@ -16,25 +23,25 @@ class Populator {
     private readonly lifecycle?: Lifecycle,
   ) {}
 
-  async Retrieve(from: Date, to: Date): Promise<SearchResult<RetrieveResult[]>> {
+  async Retrieve(from: PlainDate, to: PlainDate): Promise<Walk> {
     // Direct to KTMB with a spoofed X-Real-IP, like the live multi-watch
     // streams. The legacy proxy pool answers 407 for every proxy (Nov 2026),
     // and a failed date stops the walk, so a dead pool froze new dates.
     const built = await this.builder.BuildLoaded(undefined, true, false);
-    if (!built.ok) return built;
+    if (!built.ok) return { rows: [], failure: built.error };
     const searcher = built.value;
 
     const ret: RetrieveResult[] = [];
 
     // Calculate the number of days between the two dates
-    const totalDays = this.zincDate.daysBetween(from, to);
+    const totalDays = from.daysUntil(to);
 
     this.logger.info({ totalDays }, 'Retrieving schedule for days');
     // Iterate over each day
     for (let i = 0; i <= totalDays; i++) {
       if (this.lifecycle?.stopping) break;
       // Create a new date by adding i days to the initial date
-      const currentDate = this.zincDate.addDays(from, i);
+      const currentDate = from.addDays(i);
 
       this.logger.info({ currentDate, progress: `${i}/${totalDays}` }, 'Retrieving schedule for date');
 
@@ -43,9 +50,8 @@ class Populator {
       if (!j2w.ok || !w2j.ok) {
         const e = !j2w.ok ? j2w.error : (w2j as { ok: false; error: SearchFailure }).error;
         this.logger.error({ reason: e.message }, 'Failed to retrieve schedule');
-        // nothing retrieved at all means the walk failed, not "nothing new"
-        if (ret.length === 0) return fail(e);
-        break;
+        // keep the usable prefix, but the walk is incomplete: report the failure with it
+        return { rows: ret, failure: e };
       }
       {
         const j2wR = j2w.value.map(s => `${s.departure_time}:00`);
@@ -73,7 +79,7 @@ class Populator {
       }
       await this.sleep(this.config.delay);
     }
-    return ok(ret);
+    return { rows: ret };
   }
 
   private sleep(seconds: number): Promise<unknown> {
@@ -82,3 +88,4 @@ class Populator {
 }
 
 export { Populator };
+export type { Walk };

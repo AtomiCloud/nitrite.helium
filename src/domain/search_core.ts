@@ -1,5 +1,5 @@
+import type { PlainDate } from '../util/plain_date.ts';
 import fetchCookie from 'fetch-cookie';
-import moment from 'moment';
 import type { Logger } from 'pino';
 import { stringify } from 'node:querystring';
 import type { SearcherConfig } from '../config/searcher.config.ts';
@@ -103,7 +103,7 @@ class SearchCore {
 
   async proxyKTMBPost(
     from: From,
-    date: Date,
+    date: PlainDate,
     jbToken: string,
     woodlandToken: string,
     requestVerificationToken: string,
@@ -111,7 +111,7 @@ class SearchCore {
     spoofIp = false,
     fetcher: Fetcher = f,
   ): Promise<SearchResult<ProxyToken>> {
-    const d = moment.utc(date).format('D MMM YYYY');
+    const d = date.web();
 
     const referer = 'https://shuttleonline.ktmb.com.my/Home/Shuttle';
 
@@ -154,12 +154,12 @@ class SearchCore {
     token: string,
     searchData: string,
     formValidation: string,
-    date: Date,
+    date: PlainDate,
     proxy?: string,
     spoofIp = false,
     fetcher: Fetcher = f,
   ): Promise<SearchResult<TrainSchedule[]>> {
-    const DepartDate = moment.utc(date).format('YYYY-MM-DD');
+    const DepartDate = date.iso();
 
     const referer = 'https://shuttleonline.ktmb.com.my/ShuttleTrip';
 

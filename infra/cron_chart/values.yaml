@@ -60,12 +60,15 @@ terminationGracePeriodSeconds: 18
 # -- preStop `sleep` before SIGTERM so endpoint/enrichment updates settle (cache-and-drain.md section 2: 3 seconds)
 preStopSleepSeconds: 3
 
-# -- Job-appropriate readiness (diene-corpus concepts/cache-and-drain.md section 2 requires a
-# readiness probe on all workloads). A CronJob pod serves no traffic, so "ready" means "the merged
-# landscape config is mounted and readable", the one thing the run cannot start without.
-# Deployment rollout settings (`maxUnavailable: 0`, `maxSurge: 1`) have no CronJob equivalent: a
-# CronJob never rolls pods, each run is a fresh Job pod, and overlap is governed by
-# `concurrencyPolicy` instead, so they are not applicable here (see docs/contributor/scheduler/features/termination-and-probes.mdx).
+# -- Readiness marker written by the app only after the merged landscape config loaded and validated
+# (so "ready" proves the config is valid, not just mounted) and removed the moment a stop begins, so a
+# draining pod reports unready. Lives on a pod-local emptyDir.
+readyFile: /ready/ready
+
+# -- Job-appropriate readiness (diene-corpus concepts/cache-and-drain.md section 2 requires a readiness probe
+# on all workloads). Deployment rollout settings (`maxUnavailable: 0`, `maxSurge: 1`) have no CronJob
+# equivalent: a CronJob never rolls pods and overlap is governed by `concurrencyPolicy`
+# (see docs/contributor/scheduler/features/termination-and-probes.mdx).
 readinessProbe:
   enabled: true
   initialDelaySeconds: 0

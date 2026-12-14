@@ -32,7 +32,7 @@ A Chart to deploy Bun Cronjob
 | preStopSleepSeconds | int | `3` | preStop sleep before SIGTERM (cache-and-drain.md section 2) |
 | secretEnv | object | `{}` | Extra env from Secret keys: ENV_NAME: {secret, key} |
 | terminationGracePeriodSeconds | int | `18` | Pod grace period (cache-and-drain.md section 2) |
-| readinessProbe | object | `{"enabled":true,"failureThreshold":3,"initialDelaySeconds":0,"periodSeconds":5,"timeoutSeconds":2}` | Job-appropriate readiness: the merged landscape config is mounted and readable. Deployment surge settings are not applicable to a CronJob |
+| readinessProbe | object | `{"enabled":true,"failureThreshold":3,"initialDelaySeconds":0,"periodSeconds":5,"timeoutSeconds":2}` | Job-appropriate readiness: marker file written after the merged config validated, removed on stop. Deployment surge settings are not applicable to a CronJob |
 | resources | object | `{}` |  |
 | restartPolicy | string | `"Never"` |  |
 | schedule | string | `"@midnight"` |  |

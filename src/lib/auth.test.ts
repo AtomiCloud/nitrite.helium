@@ -416,3 +416,39 @@ describe('final M2M binding validation', () => {
     }
   });
 });
+
+describe('explicit config and reply types are validated, not coerced', () => {
+  test('a malformed or out-of-range TIMEOUT_SECONDS override is an error, not a silent fallback', () => {
+    // Arrange
+    const bad = ['abc', '0', '-5', '301', 'Infinity', '1e9', ' '];
+
+    // Act / Assert
+    for (const t of bad)
+      (() => applyAuthEnv(cfg, { NITRITE_AUTH__TIMEOUT_SECONDS: t })).should.throw(/TIMEOUT_SECONDS/);
+    applyAuthEnv(cfg, { NITRITE_AUTH__TIMEOUT_SECONDS: '12.5' }).timeoutSeconds!.should.equal(12.5);
+  });
+
+  test('config timeoutSeconds outside the supported range is rejected at construction', () => {
+    // Arrange / Act / Assert
+    (() => new LogtoAuth({ ...cfg, timeoutSeconds: 9999 })).should.throw(/timeoutSeconds/);
+    (() => new LogtoAuth({ ...cfg, timeoutSeconds: Number.NaN })).should.throw(/timeoutSeconds/);
+  });
+
+  test('expires_in must be a finite number in range; strings and absurd values are rejected', async () => {
+    // Arrange
+    const replies = [
+      { access_token: 't', token_type: 'Bearer', expires_in: '3600' },
+      { access_token: 't', token_type: 'Bearer', expires_in: 1e12 },
+      { access_token: 't', token_type: 'Bearer', expires_in: null },
+      { access_token: 't', token_type: 'Bearer', expires_in: true },
+    ];
+
+    for (const r of replies) {
+      // Act
+      const e = await errOf(new LogtoAuth(cfg, async () => new Response(JSON.stringify(r), { status: 200 })));
+
+      // Assert
+      e!.message.should.containEql('expires_in');
+    }
+  });
+});

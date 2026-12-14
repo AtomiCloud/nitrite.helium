@@ -1,3 +1,4 @@
+import type { PlainDate } from '../../util/plain_date.ts';
 import type { From, IScheduleSearcher, TrainSchedule } from '../interface.ts';
 import type { MobileSearchCore, StationMap } from '../mobile_search_core.ts';
 import { andThen, ok, type SearchResult } from '../search_result.ts';
@@ -18,8 +19,8 @@ class MobileHeldScheduleSearcher implements IScheduleSearcher {
     private readonly spoofIp = false,
   ) {}
 
-  async Search(from: From, date: Date): Promise<SearchResult<TrainSchedule[]>> {
-    const key = `${from}:${date.toISOString()}`;
+  async Search(from: From, date: PlainDate): Promise<SearchResult<TrainSchedule[]>> {
+    const key = `${from}:${date.iso()}`;
     const cached = this.#searchData.get(key);
     const searchData = cached != null ? ok(cached) : await this.#refresh(from, date, key);
 
@@ -32,7 +33,7 @@ class MobileHeldScheduleSearcher implements IScheduleSearcher {
     );
   }
 
-  async #refresh(from: From, date: Date, key: string): Promise<SearchResult<string>> {
+  async #refresh(from: From, date: PlainDate, key: string): Promise<SearchResult<string>> {
     const stations = await this.#stationMap();
     return andThen(stations, async s => {
       const r = await this.core.search(this.userData, from, date, s, this.proxy, this.spoofIp);

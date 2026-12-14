@@ -1,3 +1,4 @@
+import type { PlainDate } from '../util/plain_date.ts';
 import type { Logger } from 'pino';
 import type { SearcherBuilder } from '../domain/searcher/builder.ts';
 import type { From, StreamSpec } from '../domain/interface.ts';
@@ -6,7 +7,7 @@ import type { Poller } from './poller.ts';
 
 // One polling stream: a transport/mode config bound to a date + direction.
 interface WatchEntry {
-  d: Date;
+  d: PlainDate;
   from: From;
   spec: StreamSpec;
 }

@@ -1,3 +1,4 @@
+import type { PlainDate } from '../../util/plain_date.ts';
 import type { From, IScheduleSearcher, TrainSchedule } from '../interface.ts';
 import type { MobileSearchCore, StationMap } from '../mobile_search_core.ts';
 import { andThen, ok, type SearchResult } from '../search_result.ts';
@@ -23,7 +24,7 @@ class MobileStatelessScheduleSearcher implements IScheduleSearcher {
     return s;
   }
 
-  async Search(from: From, date: Date): Promise<SearchResult<TrainSchedule[]>> {
+  async Search(from: From, date: PlainDate): Promise<SearchResult<TrainSchedule[]>> {
     return andThen(this.#stationMap(), stations =>
       andThen(this.core.search(this.userData, from, date, stations, this.proxy, this.spoofIp), searchData =>
         this.core.trip(this.userData, date, searchData, this.proxy, this.spoofIp),

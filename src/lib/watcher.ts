@@ -1,6 +1,7 @@
 import type { Logger } from 'pino';
 import type Redis from 'ioredis';
 import type { SearcherBuilder } from '../domain/searcher/builder.ts';
+import type { PlainDate } from '../util/plain_date.ts';
 import type { ZincDate } from '../util/zinc_date.ts';
 import type { Lifecycle } from '../system/lifecycle.ts';
 import { toTiming } from './poller.ts';
@@ -17,17 +18,24 @@ class Watcher {
     private readonly lifecycle: Lifecycle,
   ) {}
 
-  async Watch(d: Date, startTime: number, i: number, f: 'JToW' | 'WToJ'): Promise<JobOutcome> {
+  async Watch(d: PlainDate, startTime: number, i: number, f: 'JToW' | 'WToJ'): Promise<JobOutcome> {
     const a = await this.builder.BuildStateless();
     const loopDuration = i * 1000;
-    const od = this.zincDate.to(d);
-    const key = `ktmb:schedule:${f}:${od}`;
+    const key = `ktmb:schedule:${f}:${this.zincDate.to(d)}`;
 
     let failureCount = 0;
+    let successes = 0;
+    let lastReason: string | undefined;
 
     while (!this.lifecycle.stopping) {
       if (Date.now() - startTime >= loopDuration) {
-        this.logger.info('Watch complete');
+        // A window with no successful poll+publish is a failed run, not an idle one
+        // (an idle date still returns an empty schedule successfully).
+        if (successes === 0) {
+          this.logger.error({ reason: lastReason }, 'Watch window ended without a single successful poll');
+          return failed(lastReason ?? 'no successful poll in the watch window');
+        }
+        this.logger.info({ successes }, 'Watch complete');
         return done;
       }
 
@@ -37,6 +45,7 @@ class Watcher {
         try {
           await this.redis.publish(key, JSON.stringify(toTiming(sch.value)));
           failureCount = 0;
+          successes++;
         } catch (e) {
           reason = `Failed to publish schedule (${e instanceof Error ? e.name : 'error'})`;
         }
@@ -45,6 +54,7 @@ class Watcher {
       }
 
       if (reason != null) {
+        lastReason = reason;
         this.logger.error({ reason }, 'Failed to poll schedule');
         failureCount++;
         if (failureCount > 10) {

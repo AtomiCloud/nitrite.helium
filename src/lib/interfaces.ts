@@ -1,5 +1,6 @@
+import type { PlainDate } from '../util/plain_date.ts';
 interface RetrieveResult {
-  date: Date;
+  date: PlainDate;
 
   jToW: string[];
 

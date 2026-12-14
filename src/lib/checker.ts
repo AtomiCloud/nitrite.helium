@@ -1,3 +1,4 @@
+import type { PlainDate } from '../util/plain_date.ts';
 import { Ok, Res, type Result } from './core/result.ts';
 import type { DependencyError, SchedulePort, StoredSchedule } from './ports.ts';
 import type { ZincDate } from '../util/zinc_date.ts';
@@ -5,9 +6,9 @@ import type { ZincDate } from '../util/zinc_date.ts';
 // What the schedule updater should walk, and what is already open.
 interface CheckResult {
   // first date to (re)check: the last stored date that actually has trains
-  from: Date;
+  from: PlainDate;
   // walk no further than ~5 months ahead
-  to: Date;
+  to: PlainDate;
   // zinc dates (dd-mm-yyyy) that already have at least one train
   open: Set<string>;
 }
@@ -30,11 +31,11 @@ class Checker {
   Check(jTimings: string[], wTimings: string[]): Result<CheckResult, DependencyError> {
     return Res.async(async () => {
       const today = this.zincDate.today();
-      const to = this.zincDate.endOfMonthAfter(today, 5);
+      const to = today.endOfMonthAfter(5);
 
       return this.schedules.Latest().andThen(async latest => {
         const latestDate = latest == null ? today : this.zincDate.from(latest);
-        if (latest == null || latestDate < today)
+        if (latest == null || latestDate.compare(today) < 0)
           return Ok<CheckResult, DependencyError>({
             from: today,
             to,
@@ -49,7 +50,7 @@ class Checker {
           // "no trains" (not yet released) are re-checked until they open.
           const lastOpen = [...open]
             .map(d => this.zincDate.from(d))
-            .sort((a, b) => a.getTime() - b.getTime())
+            .sort((a, b) => a.compare(b))
             .at(-1);
           return { from: lastOpen ?? today, to, open } satisfies CheckResult;
         });

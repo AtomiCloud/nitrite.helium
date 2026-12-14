@@ -1,3 +1,4 @@
+import type { PlainDate } from '../util/plain_date.ts';
 import moment from 'moment';
 import type { Logger } from 'pino';
 import type { SearcherConfig } from '../config/searcher.config.ts';
@@ -10,8 +11,8 @@ import { VendorShapeError } from './vendor_parse.ts';
 const JB_STATION_ID = '37500';
 const WOODLANDS_STATION_ID = '37600';
 
-const DEFAULT_API_URL = 'https://shuttleonline-api.ktmb.com.my';
-const DEFAULT_APP_URL = 'https://online-api.ktmb.com.my';
+export const KTMB_API_URL = 'https://shuttleonline-api.ktmb.com.my';
+export const KTMB_APP_URL = 'https://online-api.ktmb.com.my';
 
 // Every mobile response is wrapped in this envelope. `status: false` => the
 // `messages` array carries the error.
@@ -78,11 +79,11 @@ class MobileSearchCore {
   }
 
   get #apiUrl(): string {
-    return this.#config.apiUrl ?? DEFAULT_API_URL;
+    return this.#config.apiUrl ?? KTMB_API_URL;
   }
 
   get #appUrl(): string {
-    return this.#config.appUrl ?? DEFAULT_APP_URL;
+    return this.#config.appUrl ?? KTMB_APP_URL;
   }
 
   get #signature(): string | undefined {
@@ -167,8 +168,8 @@ class MobileSearchCore {
 
   // ISO date the mobile API expects for OnwardDate/DepartDate. Use UTC so a
   // midnight `Date` doesn't get shifted into the previous/next day.
-  #isoDate(date: Date): string {
-    return moment.utc(date).format('YYYY-MM-DDTHH:mm:ss');
+  #isoDate(date: PlainDate): string {
+    return date.mobile();
   }
 
   async stations(userData: string, proxy?: string, spoofIp = false): Promise<SearchResult<StationMap>> {
@@ -183,7 +184,7 @@ class MobileSearchCore {
   async search(
     userData: string,
     from: From,
-    date: Date,
+    date: PlainDate,
     stations: StationMap,
     proxy?: string,
     spoofIp = false,
@@ -218,7 +219,7 @@ class MobileSearchCore {
 
   async trip(
     userData: string,
-    date: Date,
+    date: PlainDate,
     searchData: string,
     proxy?: string,
     spoofIp = false,

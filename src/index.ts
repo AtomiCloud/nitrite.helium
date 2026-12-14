@@ -28,6 +28,7 @@ import { Refunder } from './lib/refunder.ts';
 import { Reverter } from './lib/reverter.ts';
 import { ReleaseBoost } from './lib/release_boost.ts';
 import { Lifecycle } from './system/lifecycle.ts';
+import { ReadyFile } from './system/ready_file.ts';
 
 // start up that cannot use DI
 const landscape = process.env.LANDSCAPE;
@@ -45,6 +46,11 @@ const logger = pinoCaller(baseLogger);
 // The entry point owns shutdown: stop new work, bounded drain, close Redis, flush traces, exit.
 lifecycle.onClose('telemetry', () => otel.shutdown());
 lifecycle.install();
+// Ready only after the merged config validated; unready the moment a stop begins.
+const ready = new ReadyFile(process.env.HELIUM_READY_FILE);
+ready.mark();
+lifecycle.onStop(() => ready.clear());
+lifecycle.onClose('ready-file', async () => ready.clear());
 
 // Start DI
 const kv = loadRedis(cfg);

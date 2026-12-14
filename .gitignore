@@ -701,3 +701,7 @@ Temporary Items
 ktmb.token
 proxy.txt
 *.csv
+
+# per-tier test reports
+reports/
+.garden/

@@ -1,0 +1,10 @@
+apiVersion: garden.io/v2
+kind: Project
+name: nitrite-helium
+defaultEnvironment: local
+environments:
+  - name: local
+scan:
+  exclude:
+    - node_modules/**
+    - reports/**

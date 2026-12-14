@@ -1,0 +1,5 @@
+[test]
+coverageReporter = ["text", "lcov"]
+coverageDir = "reports/unit"
+coverageSkipTestFiles = true
+coveragePathIgnorePatterns = ["src/lib/zinc/**"]

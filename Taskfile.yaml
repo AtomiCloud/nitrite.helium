@@ -31,6 +31,31 @@ tasks:
       LANDSCAPE: lapras
     cmds:
       - bun run src/index.ts {{.CLI_ARGS}}
+  lint:
+    desc: Lint the whole code-base with pre-commit hooks
+    cmds:
+      - pre-commit run --all-files
+  test:
+    desc: Run unit tests without coverage
+    cmds:
+      - bun test
+  test:coverage:
+    desc: Run unit tests with coverage written to reports/unit
+    cmds:
+      - ./scripts/ci/test.sh unit
+  deadcode:
+    desc: Review dead-code findings
+    cmds:
+      - ./scripts/local/deadcode.sh
+  deadcode:check:
+    desc: Fail on repo and production dead code
+    cmds:
+      - ./node_modules/.bin/knip --config knip.json
+      - ./node_modules/.bin/knip --config knip.production.json
+  verify:
+    desc: Run the deterministic offline verification through Garden
+    cmds:
+      - garden run helium-verify
   generate:config:schema:
     desc: Generates configuration schema for better IDE completions
     cmds:

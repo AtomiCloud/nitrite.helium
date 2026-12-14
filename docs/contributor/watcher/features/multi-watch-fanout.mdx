@@ -1,0 +1,13 @@
+---
+title: 'Multi-watch fan-out'
+description: 'Targets crossed with settings produce one poll stream per pair'
+date: 2026-12-14
+status: stable
+tags: [watcher]
+surfaces:
+  - ../surfaces/multi-watch.mdx
+---
+
+`multi-watch` takes a list of targets (`{date, from}`) and a list of settings (`{mode, type, delay, proxy, token, spoofIp}`) and polls the cross product. Every target is polled by every setting, so adding a setting adds one stream per target.
+
+Settings default to `mode: web`, `type: stateless` and `delay: 1000` ms. `mobile` mode requires a `token`. `--dry-run` logs fetched schedules instead of publishing to the cache.

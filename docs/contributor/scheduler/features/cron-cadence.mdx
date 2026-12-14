@@ -1,0 +1,23 @@
+---
+title: 'Cron cadence'
+description: 'How the three scheduler jobs are scheduled by the Helm charts'
+date: 2026-12-14
+status: stable
+tags: [scheduler, helm]
+surfaces:
+  - ../surfaces/schedule.mdx
+  - ../surfaces/refunder.mdx
+  - ../surfaces/reverter.mdx
+---
+
+Each job is one CronJob rendered by `infra/cron_chart` and configured in `infra/root_chart/values.yaml`.
+
+## Defaults
+
+| Job       | Schedule (default) | Time zone      | Overlap policy |
+| --------- | ------------------ | -------------- | -------------- |
+| scheduler | `*/10 * * * *`     | cluster        | `Forbid`       |
+| refunder  | `30 5-23 * * *`    | Asia/Singapore | chart default  |
+| reverter  | `*/5 * * * *`      | Asia/Singapore | chart default  |
+
+The scheduler job has `activeDeadlineSeconds: 900` so a hung run cannot block later runs. Landscape files such as `values.lapras.yaml` override the schedules. Jobs read their zinc credentials from the secret named by `envFromSecret`; see [Auth](../../auth/overview.mdx).

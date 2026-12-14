@@ -1,0 +1,26 @@
+---
+title: 'Architecture'
+description: 'How helium, KTMB, zinc, the cache and the CronJobs fit together'
+date: 2026-12-14
+status: stable
+tags: [architecture]
+---
+
+Helium is stateless. Each invocation reads config, builds its object graph in `src/index.ts`, runs one CLI command and exits, except the long-running `watch` and `multi-watch` commands.
+
+## System diagram
+
+```mermaid
+flowchart LR
+    Cron[Kubernetes CronJobs] -->|bun run index.js cmd| Helium
+    Helium -->|schedule data| KTMB[KTMB site]
+    Helium -->|Logto M2M token| Logto
+    Helium -->|REST| Zinc
+    Helium -->|live state| Cache[(Dragonfly)]
+```
+
+## Composition
+
+`src/index.ts` is the only composition root. It loads config (`config/app/config.yaml` plus `config/app/<LANDSCAPE>.config.yaml`, overridable with `ATOMI_*` env vars), starts OpenTelemetry, then wires domain services into the `Cli` class.
+
+See the [module map](../02-modules.mdx) for the boundaries and [Auth](../auth/overview.mdx) for how zinc calls are authorised.

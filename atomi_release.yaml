@@ -32,7 +32,7 @@ plugins:
       message: "release: ${nextRelease.version} [skip ci]\n\n${nextRelease.notes}"
       assets:
         - Changelog.md
-        - CommitConventions.md
+        - docs/developer/CommitConventions.md
   - module: '@semantic-release/exec'
     version: 6.0.3
     config:

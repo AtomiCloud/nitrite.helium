@@ -1,0 +1,21 @@
+---
+title: 'schedule'
+description: 'Poll KTMB schedules and upload newly available days to zinc'
+date: 2026-12-14
+status: stable
+type: cli
+command: schedule
+tags: [scheduler]
+related:
+  - ./refunder.mdx
+---
+
+`bun run index.js schedule` reads the known train timings from zinc, walks the KTMB schedule for days that are not yet open and bulk-uploads any days that now have trains.
+
+## Behaviour
+
+- No arguments.
+- When nothing new is found the run stores nothing and exits 0.
+- Zinc or KTMB failures are logged as problem details.
+
+Requires a Logto token with the `tin` role; see [Auth](../../auth/overview.mdx).

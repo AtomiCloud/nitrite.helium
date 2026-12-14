@@ -1,0 +1,15 @@
+---
+title: 'reverter'
+description: 'Initiate the reverting process for bookings that must be rolled back'
+date: 2026-12-14
+status: stable
+type: cli
+command: reverter
+tags: [scheduler]
+related:
+  - ./refunder.mdx
+---
+
+`bun run index.js reverter` reverts bookings that need rolling back (`POST booking/revert/{id}`), then exits 0.
+
+No arguments. Requires the `tin` role, see [Auth](../../auth/overview.mdx).

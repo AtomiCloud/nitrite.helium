@@ -1,0 +1,13 @@
+---
+title: 'login'
+description: 'Log in to the KTMB mobile API and write the token to a file'
+date: 2026-12-14
+status: stable
+type: cli
+command: login -e <email> -p <password> [-o <file>] [--proxy <url>]
+tags: [watcher]
+related:
+  - ./multi-watch.mdx
+---
+
+Writes the KTMB `userData` token to `ktmb.token` by default. This command talks to the real KTMB account, so never run it from automation or tests. KTMB allows one session per account; a "multiple login" failure is reported with remediation advice and exits 1.

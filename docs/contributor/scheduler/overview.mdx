@@ -1,0 +1,13 @@
+---
+title: 'Scheduler'
+description: 'CronJob commands that keep zinc schedules current and settle refunds and reverts'
+date: 2026-12-14
+status: stable
+---
+
+The scheduler module is the set of one-shot commands that Kubernetes CronJobs run: `schedule`, `refunder` and `reverter`. Each runs once, logs, and exits with code 0.
+
+It owns the `Updater`, `Refunder` and `Reverter` classes. It does not poll KTMB for seats; that belongs to the [watcher](../watcher/overview.mdx).
+
+- Features: [feature map](./features/index.mdx)
+- Surfaces: [surface map](./surfaces/index.mdx)

@@ -1,0 +1,30 @@
+---
+title: 'Development'
+description: 'Setup, workflow and isolated local verification for helium'
+date: 2026-12-14
+status: stable
+tags: [development]
+---
+
+Work happens in a Nix dev shell loaded by direnv. Commands are exposed through `pls` (the `task` binary).
+
+## Setup
+
+```bash
+direnv allow
+pls setup
+```
+
+## Workflow
+
+1. Create a branch and make the change.
+2. Run `pls lint` and `pls test:coverage`.
+3. Commit using the types in the [generated commit conventions](../../developer/CommitConventions.md).
+
+## Isolated verification
+
+`pls verify` runs the Garden action `helium-verify`. It runs the unit tests offline with fake auth settings, no cache and no KTMB access, and writes coverage to `reports/unit`.
+
+A manual Docker Compose file (`docker-compose.yaml`) starts a Dragonfly cache and one `watch` consumer. It is kept for hand-driven runs and needs real KTMB access, so do not use it in automated flows.
+
+See [commands](./commands.mdx) and the [folder structure](./folder-structure.mdx).

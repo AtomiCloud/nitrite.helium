@@ -1,0 +1,17 @@
+---
+title: 'Module Map'
+description: 'The three helium modules, what each owns and how they depend on each other'
+date: 2026-12-14
+status: stable
+tags: [modules]
+---
+
+Helium has three contributor-facing modules. Each maps to a set of folders under `src/`.
+
+| Module                                | Owns                                                       | Source                                                          |
+| ------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------- |
+| [Scheduler](./scheduler/overview.mdx) | CronJob commands that sync schedules and settle bookings   | `src/lib/updater.ts`, `refunder.ts`, `reverter.ts`              |
+| [Watcher](./watcher/overview.mdx)     | Polling KTMB for seat releases and the `get`/`login` tools | `src/lib/watcher.ts`, `streamer.ts`, `poller.ts`, `src/domain/` |
+| [Auth](./auth/overview.mdx)           | Logto client-credentials tokens for zinc calls             | `src/lib/auth.ts`, `src/config/auth/`                           |
+
+Scheduler and Watcher both depend on Auth through the `Auth` interface and on the generated zinc client. Neither depends on the other.

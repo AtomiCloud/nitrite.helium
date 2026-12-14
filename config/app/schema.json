@@ -38,19 +38,9 @@
             },
             "type": "object"
         },
-        "ErrorConfig": {
+        "ErrorPortalConfig": {
             "properties": {
-                "enabled": {
-                    "type": "boolean"
-                },
-                "host": {
-                    "type": "string"
-                },
-                "scheme": {
-                    "enum": [
-                        "http",
-                        "https"
-                    ],
+                "url": {
                     "type": "string"
                 }
             },
@@ -349,8 +339,8 @@
         "auth": {
             "$ref": "#/definitions/AuthConfig"
         },
-        "error": {
-            "$ref": "#/definitions/ErrorConfig"
+        "errorPortal": {
+            "$ref": "#/definitions/ErrorPortalConfig"
         },
         "kv": {
             "$ref": "#/definitions/Map<string,KeyValueConfig>"

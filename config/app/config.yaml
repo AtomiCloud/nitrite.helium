@@ -29,11 +29,11 @@ zinc:
   domain: 'zinc-api'
   scheme: http
 
-error:
-  scheme: http
-  enabled: true
-  host: localhost:3000
+<<<<<<< HEAD
 kv:
+=======
+cache:
+>>>>>>> 27a36dd (fix(errors): errorPortal.url config + TypeURI builder, Zinc adapter ports, typed vendor parsing, PlainDate UTC dates)
   live:
     autoResubscribe: true
     commandTimeout: 500

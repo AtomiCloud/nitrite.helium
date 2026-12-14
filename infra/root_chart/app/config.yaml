@@ -34,7 +34,7 @@ kv:
     autoResubscribe: true
     commandTimeout: 500
     connectTimeout: 1000
-    enableAutoPipelining: true
+    enableAutoPipelining: false
     endpoints:
       0: tin-livecache-master:6379
     keyPrefix: ''

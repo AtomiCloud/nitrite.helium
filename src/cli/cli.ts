@@ -51,7 +51,7 @@ class Cli {
   private requireEffects(
     action: string,
     command: EffectCommand,
-    opts: { dryRun?: boolean; proxies?: readonly string[] } = {},
+    opts: { dryRun?: boolean; proxies?: readonly string[]; hasWebStreams?: boolean } = {},
   ): void {
     const destinations = destinationsFor(this.cfg, command, opts);
     const policy = new EffectPolicy(this.cfg.app.landscape, this.cfg.app.allowLocalEffects ?? false, destinations);
@@ -241,6 +241,7 @@ class Cli {
               this.requireEffects('multi-watch with mobile streams', 'multi-watch-mobile', {
                 dryRun: dryRun ?? false,
                 proxies: streamProxies(this.cfg, specs),
+                hasWebStreams: specs.some(s => s.mode === 'web'),
               });
 
             // commutative cross product: every target polled by every setting

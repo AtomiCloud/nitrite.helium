@@ -23,10 +23,14 @@ interface KeyValue {
  */
 class LazyKv implements KeyValue {
   #connecting?: Promise<void>;
+  #lastRestart = Number.NEGATIVE_INFINITY;
 
   constructor(
     private readonly redis: Redis,
     private readonly canSend: () => boolean = () => true,
+    /** Minimum time between restarts of a client that ended (terminal state). */
+    private readonly restartMs: number = 2_000,
+    private readonly now: () => number = () => Date.now(),
   ) {}
 
   /** True once a connection has been requested. */
@@ -35,10 +39,19 @@ class LazyKv implements KeyValue {
   }
 
   #ensure(): Promise<void> {
-    if (this.redis.status === 'ready') return Promise.resolve();
+    const s = this.redis.status;
+    if (s === 'ready') return Promise.resolve();
     if (this.#connecting) return this.#connecting;
-    // 'wait' (never connected), 'end'/'close' (earlier attempt failed): try again. 'connecting'/'reconnecting' are
-    // handled by the client itself; connect() on them is a no-op rejection we absorb below.
+    // The driver owns recovery: while it is connecting or has a reconnect scheduled (`connect`, `connecting`,
+    // `reconnecting`, `close`) we never call connect() (that would bypass its backoff and hold each poll on a
+    // fresh attempt). The command is issued as-is and fails fast (no offline queue) if the stream is down.
+    if (s !== 'wait' && s !== 'end') return Promise.resolve();
+    // `wait` = first use. `end` = terminal (retries exhausted): a bounded restart, at most once per restartMs.
+    if (s === 'end') {
+      const t = this.now();
+      if (t - this.#lastRestart < this.restartMs) return Promise.reject(new Error('kv unavailable (restart backoff)'));
+      this.#lastRestart = t;
+    }
     const attempt = this.redis.connect().finally(() => {
       this.#connecting = undefined;
     });

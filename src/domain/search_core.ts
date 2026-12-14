@@ -14,6 +14,9 @@ import {
 } from './vendor_parse.ts';
 import { andThen, attempt, type SearchResult } from './search_result.ts';
 
+/** Origin the web (HTML) searchers talk to; hard-coded in this module, so fixture-only admission must treat it as real. */
+export const KTMB_WEB_ORIGIN = 'https://shuttleonline.ktmb.com.my';
+
 // Optional X-Real-IP header (rotates KTMB's rate-limit bucket when spoofing).
 const realIp = (spoofIp: boolean): Record<string, string> => (spoofIp ? { 'X-Real-IP': randomIp() } : {});
 
@@ -94,7 +97,7 @@ class SearchCore {
       method: 'GET',
     };
     const body = await attempt(
-      async () => (await fetcher('https://shuttleonline.ktmb.com.my/Home/Shuttle', init)).text(),
+      async () => (await fetcher(`${KTMB_WEB_ORIGIN}/Home/Shuttle`, init)).text(),
       'KTMB main page',
     );
 
@@ -113,7 +116,7 @@ class SearchCore {
   ): Promise<SearchResult<ProxyToken>> {
     const d = date.web();
 
-    const referer = 'https://shuttleonline.ktmb.com.my/Home/Shuttle';
+    const referer = `${KTMB_WEB_ORIGIN}/Home/Shuttle`;
 
     const [FromStationData, ToStationData, FromStationId, ToStationId] =
       from === 'JToW'
@@ -144,7 +147,7 @@ class SearchCore {
     };
 
     const body = await attempt(
-      async () => (await fetcher('https://shuttleonline.ktmb.com.my/ShuttleTrip', init)).text(),
+      async () => (await fetcher(`${KTMB_WEB_ORIGIN}/ShuttleTrip`, init)).text(),
       'KTMB trip form',
     );
     return andThen(body, t => parseTripFormPage(t));
@@ -161,7 +164,7 @@ class SearchCore {
   ): Promise<SearchResult<TrainSchedule[]>> {
     const DepartDate = date.iso();
 
-    const referer = 'https://shuttleonline.ktmb.com.my/ShuttleTrip';
+    const referer = `${KTMB_WEB_ORIGIN}/ShuttleTrip`;
 
     const init = {
       headers: {
@@ -183,7 +186,7 @@ class SearchCore {
     };
 
     const body = await attempt(
-      async () => (await fetcher('https://shuttleonline.ktmb.com.my/ShuttleTrip/Trip', init)).text(),
+      async () => (await fetcher(`${KTMB_WEB_ORIGIN}/ShuttleTrip/Trip`, init)).text(),
       'KTMB trips',
     );
     const parsed = await andThen(body, text => parseTripResponse(text));

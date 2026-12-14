@@ -106,3 +106,24 @@ describe('proxies are part of the effective destinations', () => {
     ).should.containEql('web.example.com');
   });
 });
+
+describe('web upstream origin in a mixed run (N03)', () => {
+  test('a run with web streams is refused in fixture-only mode because the web origin is the real KTMB host', () => {
+    // Arrange
+    const c = cfg();
+
+    // Act
+    const withWeb = new EffectPolicy(
+      'lapras',
+      true,
+      destinationsFor(c, 'multi-watch-mobile', { dryRun: true, hasWebStreams: true }),
+    );
+    const mobileOnly = new EffectPolicy('lapras', true, destinationsFor(c, 'multi-watch-mobile', { dryRun: true }));
+    const hosted = new EffectPolicy('pichu', false, destinationsFor(c, 'multi-watch-mobile', { hasWebStreams: true }));
+
+    // Assert
+    (withWeb.denial('mw') ?? '').should.containEql('shuttleonline.ktmb.com.my');
+    (mobileOnly.denial('mw') === undefined).should.be.true();
+    (hosted.denial('mw') === undefined).should.be.true();
+  });
+});

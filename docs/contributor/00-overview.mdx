@@ -1,0 +1,28 @@
+---
+title: 'Helium Overview'
+description: 'Entry point for helium, the Bun/TypeScript KTMB schedule scraper and cron job runner'
+date: 2026-12-14
+status: stable
+tags: [overview]
+---
+
+Helium (`nitrite-helium`) is a single Bun CLI. Kubernetes CronJobs run it to keep zinc's train schedule current, refund and revert bookings, and poll KTMB for released seats.
+
+## Tech stack
+
+- Bun and TypeScript, entry point `src/index.ts`, CLI built with commander.
+- Redis-compatible cache (Dragonfly) for live polling state.
+- Zinc REST client in `src/lib/zinc/`, authenticated with Logto machine-to-machine tokens.
+- Helm charts in `infra/` (root chart plus the cron chart).
+
+## Where to read next
+
+| Topic                                  | File                                                    |
+| -------------------------------------- | ------------------------------------------------------- |
+| System shape and data flow             | [Architecture](./01-architecture/index.mdx)             |
+| Module boundaries                      | [Module map](./02-modules.mdx)                          |
+| Setup, commands, isolated verification | [Development](./03-development/index.mdx)               |
+| Scheduled jobs and their cron cadence  | [Scheduler module](./scheduler/overview.mdx)            |
+| Interactive polling commands           | [Watcher module](./watcher/overview.mdx)                |
+| Zinc authentication                    | [Auth module](./auth/overview.mdx)                      |
+| Commit types and scopes                | [Commit conventions](../developer/CommitConventions.md) |

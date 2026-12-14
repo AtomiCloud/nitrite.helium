@@ -1,0 +1,13 @@
+---
+title: 'multi-watch'
+description: 'Poll every target with every setting for a fixed duration'
+date: 2026-12-14
+status: stable
+type: cli
+command: multi-watch -d <targets> -s <settings> -i <seconds> [--dry-run]
+tags: [watcher]
+related:
+  - ../features/multi-watch-fanout.mdx
+---
+
+`-d` is a JSON array of `{date, from}`, `-s` a JSON array of settings and `-i` the total run time in seconds. Invalid JSON, an empty list or a non-numeric interval exits 1. `--dry-run` skips publishing. See [fan-out](../features/multi-watch-fanout.mdx).

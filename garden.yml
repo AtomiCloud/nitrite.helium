@@ -1,0 +1,7 @@
+apiVersion: garden.io/v0
+kind: Run
+type: exec
+name: helium-verify
+description: Offline unit verification with fake providers and a report in reports/unit
+spec:
+  command: [./scripts/local/verify.sh]

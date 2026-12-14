@@ -1,0 +1,10 @@
+---
+title: 'Auth'
+description: 'Logto machine-to-machine tokens used for every zinc call'
+date: 2026-12-14
+status: stable
+---
+
+Helium calls zinc with a Logto access token obtained through OAuth2 `client_credentials` (`LogtoAuth` in `src/lib/auth.ts`). Tokens are cached until 30 seconds before expiry and concurrent callers share one request. Errors never include the secret, token or response body.
+
+Zinc authorises on the token's `roles` claim, so the helium client needs the `tin` role. Configuration keys, environment overrides, the zinc policy table and the local live check are documented in [AUTH.md](../../AUTH.md).

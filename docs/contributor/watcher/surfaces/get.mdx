@@ -1,0 +1,13 @@
+---
+title: 'get'
+description: 'Print the KTMB schedule for one day and direction'
+date: 2026-12-14
+status: stable
+type: cli
+command: get <date> <from>
+tags: [watcher]
+related:
+  - ./watch.mdx
+---
+
+`get <dd-mm-yyyy> <JToW|WToJ>` fetches the schedule once and prints it as a table, or `No data found`. Any other direction exits 1.

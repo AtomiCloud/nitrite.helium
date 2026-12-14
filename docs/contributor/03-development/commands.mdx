@@ -1,0 +1,32 @@
+---
+title: 'Commands'
+description: 'The pls tasks available in helium'
+date: 2026-12-14
+status: stable
+tags: [development]
+---
+
+All tasks are defined in `Taskfile.yaml` and its includes.
+
+| Command                | What it does                                                                                                            |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `pls setup`            | Install dependencies                                                                                                    |
+| `pls lint`             | Run every pre-commit hook, including Biome and Knip                                                                     |
+| `pls test`             | Run the unit tests without coverage                                                                                     |
+| `pls test:coverage`    | Run unit tests through `scripts/ci/test.sh`, writing `reports/unit`                                                     |
+| `pls deadcode`         | Print the LLM-friendly Knip reports for repo and production code                                                        |
+| `pls deadcode:check`   | Fail when Knip finds repo or production dead code                                                                       |
+| `pls verify`           | Run the Garden `helium-verify` action                                                                                   |
+| `pls latest`           | Print the latest versions of the chart dependencies                                                                     |
+| `pls run -- <command>` | Run the CLI, see the [scheduler](../scheduler/surfaces/index.mdx) and [watcher](../watcher/surfaces/index.mdx) surfaces |
+
+## Dead-code configurations
+
+| File                       | Scope                                                   |
+| -------------------------- | ------------------------------------------------------- |
+| `knip.json`                | Whole repository, tests included, fails on findings     |
+| `knip.production.json`     | Reachable from `src/index.ts` only                      |
+| `knip.llm.json`            | Same scope as `knip.json`, verbose reporting for review |
+| `knip.production.llm.json` | Same scope as production, verbose reporting for review  |
+
+`pino-pretty` is loaded by name as a pino transport and is therefore ignored. The generated `src/lib/zinc/` client is excluded.

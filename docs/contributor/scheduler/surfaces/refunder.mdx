@@ -1,0 +1,15 @@
+---
+title: 'refunder'
+description: 'Initiate the refund process for bookings awaiting refund'
+date: 2026-12-14
+status: stable
+type: cli
+command: refunder
+tags: [scheduler]
+related:
+  - ./reverter.mdx
+---
+
+`bun run index.js refunder` fetches bookings awaiting a refund from zinc (`GET booking/refund`) and posts each refund (`POST booking/refund/{id}`), then exits 0.
+
+No arguments. Requires the `tin` role, see [Auth](../../auth/overview.mdx).

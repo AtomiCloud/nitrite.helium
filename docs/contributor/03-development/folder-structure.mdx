@@ -1,0 +1,24 @@
+---
+title: 'Folder Structure'
+description: 'Repository layout of helium'
+date: 2026-12-14
+status: stable
+tags: [development]
+---
+
+| Path             | Purpose                                               |
+| ---------------- | ----------------------------------------------------- |
+| `src/index.ts`   | Composition root and process entry point              |
+| `src/cli/`       | commander command definitions                         |
+| `src/lib/`       | Job logic: updater, watcher, streamer, refunder, auth |
+| `src/lib/zinc/`  | Generated zinc API client (do not edit)               |
+| `src/domain/`    | KTMB searchers (web and mobile)                       |
+| `src/config/`    | Typed configuration classes                           |
+| `config/app/`    | YAML configuration per landscape                      |
+| `infra/`         | Dockerfiles, root chart and cron chart                |
+| `scripts/ci/`    | Scripts run by CI                                     |
+| `scripts/local/` | Scripts run by developers                             |
+| `tasks/`         | Sub-taskfiles                                         |
+| `knip*.json`     | The four dead-code configurations                     |
+| `garden.yml`     | Garden action for offline verification                |
+| `reports/`       | Generated per-tier coverage reports (gitignored)      |

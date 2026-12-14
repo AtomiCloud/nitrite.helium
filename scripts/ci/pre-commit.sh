@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
 
-set -eou pipefail
+set -euo pipefail
 bun i
 pre-commit run --all

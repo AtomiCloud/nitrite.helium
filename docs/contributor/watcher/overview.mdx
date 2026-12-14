@@ -1,0 +1,13 @@
+---
+title: 'Watcher'
+description: 'Polling KTMB for seat releases plus the get and login helper commands'
+date: 2026-12-14
+status: stable
+---
+
+The watcher module polls KTMB for a date and direction (`JToW` or `WToJ`) and publishes changes to the cache. It owns `Watcher`, `Streamer`, `Poller`, `Get`, `Authenticator` and the web and mobile searchers in `src/domain/`.
+
+It never runs on a schedule by itself: tin starts it as Jobs, or a developer runs it by hand. Real KTMB access is required, so automated verification does not exercise it.
+
+- Features: [feature map](./features/index.mdx)
+- Surfaces: [surface map](./surfaces/index.mdx)

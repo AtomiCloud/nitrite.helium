@@ -1,0 +1,13 @@
+---
+title: 'watch'
+description: 'Repeatedly poll one day and direction and publish changes'
+date: 2026-12-14
+status: stable
+type: cli
+command: watch -d <date> -f <from> -i <seconds>
+tags: [watcher]
+related:
+  - ./multi-watch.mdx
+---
+
+`watch -d <dd-mm-yyyy> -f <JToW|WToJ> -i <seconds>` polls until interrupted. All three options are required; a missing or invalid option exits 1 with a logged reason.

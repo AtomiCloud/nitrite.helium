@@ -4,6 +4,10 @@ import type { From, IScheduleSearcher } from '../domain/interface.ts';
 import type { ZincDate } from '../util/zinc_date.ts';
 import type { Lifecycle } from '../system/lifecycle.ts';
 
+// departure_time -> available seats. A duplicate departure keeps the later row (same as the previous loop).
+const toTiming = (schedule: readonly { departure_time: string; available_seats: number }[]): Record<string, number> =>
+  Object.fromEntries(schedule.map(s => [s.departure_time, s.available_seats] as const));
+
 /**
  * Runs a single stream: repeatedly polls one searcher against a fixed
  * date+direction, publishing availability to redis, until the run duration
@@ -43,8 +47,7 @@ class Poller {
 
       try {
         const sch = await searcher.Search(from, d);
-        const timing: Record<string, number> = {};
-        for (const s of sch) timing[s.departure_time] = s.available_seats;
+        const timing = toTiming(sch);
         polls++;
         failureCount = 0;
 
@@ -78,4 +81,4 @@ class Poller {
   }
 }
 
-export { Poller };
+export { Poller, toTiming };

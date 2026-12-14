@@ -33,11 +33,11 @@ error:
   scheme: http
   enabled: true
   host: localhost:3000
-cache:
+kv:
   live:
     autoResubscribe: true
-    commandTimeout: 3000
-    connectTimeout: 3000
+    commandTimeout: 500
+    connectTimeout: 1000
     enableAutoPipelining: true
     endpoints:
       0: tin-livecache-master:6379

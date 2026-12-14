@@ -12,6 +12,7 @@ import type { Reverter } from '../lib/reverter.ts';
 import type { Streamer, WatchEntry } from '../lib/streamer.ts';
 import type { Authenticator } from '../lib/authenticator.ts';
 import type { From, StreamSpec } from '../domain/interface.ts';
+import type { Lifecycle } from '../system/lifecycle.ts';
 
 class Cli {
   constructor(
@@ -25,6 +26,7 @@ class Cli {
     private readonly reverter: Reverter,
     private readonly streamer: Streamer,
     private readonly authenticator: Authenticator,
+    private readonly lifecycle: Lifecycle,
   ) {}
 
   err(message: string): never {
@@ -113,20 +115,17 @@ class Cli {
         this.logger.info('Starting updating schedule');
         await this.updater.Update();
         this.logger.info('Completed updating schedule');
-        process.exit(0);
+        await this.lifecycle.exit(0);
       });
 
     program
       .command('wait')
       .description('Wait indefinitely')
       .action(async () => {
-        process.on('SIGINT', () => {
-          console.log('Received SIGINT signal. Terminating...');
-          process.exit();
-        });
-        while (true) {
-          await new Promise(resolve => setTimeout(resolve, 1000));
+        while (!this.lifecycle.stopping) {
+          await this.lifecycle.sleep(1000);
         }
+        await this.lifecycle.exit(0);
       });
 
     program
@@ -134,7 +133,7 @@ class Cli {
       .description('Initiate Refund Process')
       .action(async () => {
         await this.refunder.Refund();
-        process.exit(0);
+        await this.lifecycle.exit(0);
       });
 
     program
@@ -142,7 +141,7 @@ class Cli {
       .description('Initiate Reverting Process')
       .action(async () => {
         await this.reverter.Revert();
-        process.exit(0);
+        await this.lifecycle.exit(0);
       });
 
     program
@@ -166,7 +165,7 @@ class Cli {
         } else {
           console.log('No data found');
         }
-        process.exit(0);
+        await this.lifecycle.exit(0);
       });
 
     program
@@ -220,7 +219,7 @@ class Cli {
             await this.streamer.Run(entries, now, i * 1000, dryRun ?? false);
             span.end();
           });
-          process.exit(0);
+          await this.lifecycle.exit(0);
         },
       );
 
@@ -247,7 +246,7 @@ class Cli {
           await this.watcher.Watch(d, now, i, f);
           span.end();
         });
-        process.exit(0);
+        await this.lifecycle.exit(0);
       });
 
     program
@@ -285,7 +284,7 @@ class Cli {
             }
             this.err(`Login failed: ${message}`);
           }
-          process.exit(0);
+          await this.lifecycle.exit(0);
         },
       );
 

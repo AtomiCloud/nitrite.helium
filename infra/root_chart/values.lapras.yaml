@@ -1,14 +1,15 @@
 serviceTree:
   landscape: &landscape lapras
-  # -- local k3d cluster (infra/k3d.lapras.yaml); resources are named {l}-{c}-{p}-{s}-{m}
-  cluster: &cluster lapras
+  # -- LPSM cluster slot: the physical cluster mark, NOT the landscape. Local k3d substrates have no
+  # gemstone mark, so the mark is the provider, `k3d`. Resources are named {l}-{c}-{p}-{s}-{m},
+  # e.g. lapras-k3d-nitrite-helium-scheduler (the kube context stays `k3d-lapras`).
+  cluster: &cluster k3d
 
 # Local fixture injection: no platform SecretStore exists on the local cluster, so no
 # ExternalSecret is rendered. Create the folder Secrets out of band from a gitignored env file,
-# with folder-prefixed keys (see docs/AUTH.md "Local fixture secrets").
+# with folder-prefixed keys (see docs/contributor/auth/overview.mdx "Local fixture secrets").
 secrets:
   enabled: false
-
 zinc:
   enable: true
   serviceTree:
@@ -62,6 +63,8 @@ zinc:
     fullnameOverride: 'zinc-mainstorage'
 
 scheduler:
+  # read-only against zinc and KTMB schedule pages; renders locally
+  enabled: true
   schedule: '02 12 * * *'
   image:
     repository: nitrite-helium-scheduler
@@ -70,8 +73,10 @@ scheduler:
     cluster: *cluster
 
 refunder:
+  # MUTATING (posts refunds to zinc): never renders locally. Do not enable on a local landscape.
+  enabled: false
   schedule: '0 10-23 * * *'
-  timezone: 'Asia/Singapore'
+  timeZone: 'Asia/Singapore'
   image:
     repository: nitrite-helium-refunder
   serviceTree:
@@ -79,6 +84,8 @@ refunder:
     cluster: *cluster
 
 reverter:
+  # MUTATING (reverts bookings in zinc): never renders locally. Do not enable on a local landscape.
+  enabled: false
   schedule: '*/5 * * * *'
   timeZone: 'Asia/Singapore'
   image:

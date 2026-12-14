@@ -1,0 +1,20 @@
+---
+title: 'Token lifecycle'
+description: 'How helium obtains, caches and shares a Logto M2M access token'
+date: 2026-12-14
+status: stable
+tags: [auth]
+surfaces:
+  - ../surfaces/logto-token.mdx
+---
+
+`LogtoAuth` (`src/lib/auth.ts`) asks the Logto token endpoint for a token with the `client_credentials` grant and hands it to the zinc client.
+
+- The token lives in an injected `TokenCache` (`src/lib/token_cache.ts`) that owns the mutable state.
+- A token is reused until 30 seconds before `expires_in`.
+- Concurrent callers wait for one in-flight request.
+- A failed request is not cached, so the next caller retries.
+- The request has a `timeoutSeconds` budget (default 10).
+- An error never contains the secret, token or response body.
+
+See the [zinc policy table](../overview.mdx#authorization-in-zinc) for what the `tin` role may call.

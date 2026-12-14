@@ -54,6 +54,28 @@ spec:
               securityContext: {{- toYaml .Values.securityContext | nindent 16 }}
               image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
               imagePullPolicy: {{ .Values.image.pullPolicy }}
+              {{- with .Values.readinessProbe }}
+              {{- if .enabled }}
+              readinessProbe:
+                exec:
+                  command: ['test', '-r', '{{ $.Values.configMountPath }}/{{ $.Values.serviceTree.landscape }}.config.yaml']
+                initialDelaySeconds: {{ .initialDelaySeconds }}
+                periodSeconds: {{ .periodSeconds }}
+                timeoutSeconds: {{ .timeoutSeconds }}
+                failureThreshold: {{ .failureThreshold }}
+              {{- end }}
+              {{- end }}
+              {{- with .Values.livenessProbe }}
+              {{- if .enabled }}
+              livenessProbe:
+                exec:
+                  command: ['test', '-r', '/proc/1/status']
+                initialDelaySeconds: {{ .initialDelaySeconds }}
+                periodSeconds: {{ .periodSeconds }}
+                timeoutSeconds: {{ .timeoutSeconds }}
+                failureThreshold: {{ .failureThreshold }}
+              {{- end }}
+              {{- end }}
               {{- if .Values.preStopSleepSeconds }}
               lifecycle:
                 preStop:

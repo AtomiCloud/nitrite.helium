@@ -1,0 +1,17 @@
+---
+title: 'Local live check'
+description: 'Script that proves a local Logto and zinc agree on the helium token'
+date: 2026-12-14
+status: stable
+type: script
+command: scripts/live/logto-live.ts
+tags: [auth]
+related:
+  - ./logto-token.mdx
+---
+
+```bash
+LOGTO_SEED_ENV=<zinc>/infra/local/logto/.env ZINC_URL=http://localhost:9002 bun scripts/live/logto-live.ts
+```
+
+Local only. It uses the real `LogtoAuth` and checks four things: the token carries roles `[tin]`, no token gives 401, the helium provider gets 200 on `GET /api/v1.0/booking/refund` and a plain user gets 403. It never runs pollers or touches KTMB.

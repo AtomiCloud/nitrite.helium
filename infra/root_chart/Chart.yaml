@@ -6,6 +6,10 @@ type: application
 version: 0.1.0
 appVersion: '1.16.0'
 
+# Enable flags are EXPLICIT: every job dependency below is gated by a `<alias>.enabled` flag that
+# values.yaml defines (scheduler on; refunder and reverter, which mutate bookings, off). Helm
+# treats an absent condition path as enabled, so a missing flag would silently render the job.
+# Landscape overlays opt a mutating job in with `<alias>.enabled: true`; local landscapes never do.
 dependencies:
   - name: root-chart
     version: 1.26.0

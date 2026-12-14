@@ -60,6 +60,28 @@ terminationGracePeriodSeconds: 18
 # -- preStop `sleep` before SIGTERM so endpoint/enrichment updates settle (cache-and-drain.md section 2: 3 seconds)
 preStopSleepSeconds: 3
 
+# -- Job-appropriate readiness (diene-corpus concepts/cache-and-drain.md section 2 requires a
+# readiness probe on all workloads). A CronJob pod serves no traffic, so "ready" means "the merged
+# landscape config is mounted and readable", the one thing the run cannot start without.
+# Deployment rollout settings (`maxUnavailable: 0`, `maxSurge: 1`) have no CronJob equivalent: a
+# CronJob never rolls pods, each run is a fresh Job pod, and overlap is governed by
+# `concurrencyPolicy` instead, so they are not applicable here (see docs/contributor/scheduler/features/termination-and-probes.mdx).
+readinessProbe:
+  enabled: true
+  initialDelaySeconds: 0
+  periodSeconds: 5
+  timeoutSeconds: 2
+  failureThreshold: 3
+
+# -- Liveness: a cheap process-table sanity check. It deliberately does not judge run progress;
+# a hung run is bounded by `activeDeadlineSeconds`, not by killing a healthy long run.
+livenessProbe:
+  enabled: true
+  initialDelaySeconds: 5
+  periodSeconds: 30
+  timeoutSeconds: 5
+  failureThreshold: 3
+
 # -- Extra env from Secret keys: ENV_NAME: {secret: <name>, key: <key>}. Use it to map a
 # folder-prefixed key (HELIUM_X, from the ExternalSecret mapping) back to the env name the app reads.
 secretEnv: {}

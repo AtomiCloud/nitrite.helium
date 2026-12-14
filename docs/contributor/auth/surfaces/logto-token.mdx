@@ -1,0 +1,20 @@
+---
+title: 'Logto token request'
+description: 'The outbound OAuth2 client_credentials request helium makes to Logto'
+date: 2026-12-14
+status: stable
+type: http-client
+tags: [auth]
+related:
+  - ./live-check.mdx
+---
+
+`POST <tokenEndpoint>` with HTTP Basic credentials and a form body.
+
+| Part    | Value                                                   |
+| ------- | ------------------------------------------------------- |
+| Header  | `Authorization: Basic base64(clientId:clientSecret)`    |
+| Body    | `grant_type=client_credentials&resource=<resource>&scope=<scopes>` |
+| Timeout | `timeoutSeconds`, default 10                            |
+
+The reply is cached as described in [token lifecycle](../features/token-lifecycle.mdx). Settings are listed under [configuration](../overview.mdx#configuration).

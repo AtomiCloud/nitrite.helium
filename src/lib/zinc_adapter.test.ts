@@ -95,7 +95,7 @@ describe('ZincAdapter uses the machine (tin-class) robot routes', () => {
     const calls: { url: string; method: string }[] = [];
     const api = new RealApi({
       baseUrl: 'http://zinc.fixture.local',
-      customFetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+      customFetch: async (input: string | URL | Request, init?: RequestInit) => {
         calls.push({ url: String(input), method: init?.method ?? 'GET' });
         return new Response(JSON.stringify({ id: 'x' }), {
           status: 200,
@@ -123,7 +123,7 @@ describe('ZincAdapter uses the machine (tin-class) robot routes', () => {
     const urls: string[] = [];
     const api = new RealApi({
       baseUrl: 'http://zinc.fixture.local',
-      customFetch: async (input: RequestInfo | URL) => {
+      customFetch: async (input: string | URL | Request) => {
         urls.push(String(input));
         return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
       },

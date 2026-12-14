@@ -162,6 +162,22 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
       ...params,
     });
   /**
+   * Machine (tin class) refund worklist; the original route is admin-only (nitrite.zinc round 5).
+   *
+   * @tags Booking
+   * @name VBookingMachineRefundDetail
+   * @request GET:/api/v{version}/Booking/machine/refund
+   * @secure
+   */
+  vBookingMachineRefundDetail = (version: string, params: RequestParams = {}) =>
+    this.request<BookingPrincipalRes[], any>({
+      path: `/api/v${version}/Booking/machine/refund`,
+      method: 'GET',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
    * No description
    *
    * @tags Booking
@@ -333,6 +349,22 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
   vBookingRefundCreate = (id: string, version: string, params: RequestParams = {}) =>
     this.request<BookingPrincipalRes, any>({
       path: `/api/v${version}/Booking/refund/${id}`,
+      method: 'POST',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * Machine (tin class) refund action; the original route is admin-only (nitrite.zinc round 5).
+   *
+   * @tags Booking
+   * @name VBookingMachineRefundCreate
+   * @request POST:/api/v{version}/Booking/machine/refund/{id}
+   * @secure
+   */
+  vBookingMachineRefundCreate = (id: string, version: string, params: RequestParams = {}) =>
+    this.request<BookingPrincipalRes, any>({
+      path: `/api/v${version}/Booking/machine/refund/${id}`,
       method: 'POST',
       secure: true,
       format: 'json',

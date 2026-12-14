@@ -11,24 +11,45 @@ type EffectCommand = 'refunder' | 'reverter' | 'login' | 'multi-watch-mobile';
 const destinationsFor = (
   cfg: RootConfig,
   command: EffectCommand,
-  opts: { dryRun?: boolean; env?: Record<string, string | undefined> } = {},
+  opts: {
+    dryRun?: boolean;
+    env?: Record<string, string | undefined>;
+    /** Proxies the transport would really use (login --proxy, a stream's explicit or pooled proxy). */
+    proxies?: readonly string[];
+  } = {},
 ): string[] => {
   const zinc = `${cfg.zinc.scheme}://${cfg.zinc.domain}`;
   const logto = applyAuthEnv(cfg.auth.logto, opts.env ?? process.env).tokenEndpoint;
   const redis = cfg.kv.get('live')?.endpoints.get('0') ?? '';
   const ktmbApi = cfg.app.searcher.apiUrl ?? KTMB_API_URL;
   const ktmbApp = cfg.app.searcher.appUrl ?? KTMB_APP_URL;
+  const proxies = [...(opts.proxies ?? [])];
   switch (command) {
     case 'refunder':
     case 'reverter':
       return [zinc, logto];
     case 'login':
-      return [ktmbApp];
+      return [ktmbApp, ...proxies];
     case 'multi-watch-mobile':
       // non-dry runs also publish schedule events to Redis
-      return opts.dryRun ? [ktmbApi] : [ktmbApi, redis];
+      return opts.dryRun ? [ktmbApi, ...proxies] : [ktmbApi, redis, ...proxies];
   }
 };
 
-export { destinationsFor };
+/**
+ * The proxies the mobile streams in a multi-watch would use, resolved exactly as the searcher builder does:
+ * an explicit string proxy, or (`proxy: true`) every entry of the configured `;`-separated pool.
+ */
+const streamProxies = (cfg: RootConfig, specs: readonly { mode: string; proxy?: string | boolean }[]): string[] =>
+  specs
+    .filter(s => s.mode === 'mobile')
+    .flatMap(s =>
+      typeof s.proxy === 'string'
+        ? [s.proxy]
+        : s.proxy === true
+          ? (cfg.app.searcher.proxy ?? '').split(';').filter(p => p.length > 0)
+          : [],
+    );
+
+export { destinationsFor, streamProxies };
 export type { EffectCommand };

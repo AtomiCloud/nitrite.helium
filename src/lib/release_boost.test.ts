@@ -1,6 +1,7 @@
 import { PlainDate } from '../util/plain_date.ts';
 import { describe, expect, test } from 'bun:test';
-import { activeReleases, dateRange, mergeBoost, releaseProblem } from './release_boost.ts';
+import { ReleaseBoost, activeReleases, dateRange, mergeBoost, releaseProblem } from './release_boost.ts';
+import 'should';
 import { newlyReleased } from './updater.ts';
 import { hasTrains } from './checker.ts';
 
@@ -95,5 +96,61 @@ describe('release config validation', () => {
   });
   test('hasTrains treats missing timing data as open', () => {
     expect(hasTrains({ jToWExcluded: [], wToJExcluded: [] }, [], [])).toBe(true);
+  });
+});
+
+describe('ReleaseBoost write admission', () => {
+  const mkRedis = () => {
+    const calls: string[] = [];
+    return {
+      calls,
+      kv: {
+        publish: async () => 0,
+        get: async () => {
+          calls.push('get');
+          return null;
+        },
+        set: async () => {
+          calls.push('set');
+          return 'OK';
+        },
+      },
+    };
+  };
+  const logger = { error: () => {}, info: () => {} } as never;
+
+  test('a stop that becomes pending after the Redis read prevents the write', async () => {
+    // Arrange
+    const { calls, kv } = mkRedis();
+    let stopping = false;
+    const kvStopAfterRead = {
+      ...kv,
+      get: async () => {
+        calls.push('get');
+        stopping = true; // stop arrives while the read is in flight
+        return null;
+      },
+    };
+    const b = new ReleaseBoost(kvStopAfterRead, logger, 72, [], undefined, () => !stopping);
+
+    // Act
+    const written = await b.Add(['01-01-2027']);
+
+    // Assert
+    written.should.equal(false);
+    calls.should.eql(['get']);
+  });
+
+  test('without a pending stop the write happens', async () => {
+    // Arrange
+    const { calls, kv } = mkRedis();
+    const b = new ReleaseBoost(kv, logger, 72, []);
+
+    // Act
+    const written = await b.Add(['01-01-2027']);
+
+    // Assert
+    written.should.equal(true);
+    calls.should.eql(['get', 'set']);
   });
 });

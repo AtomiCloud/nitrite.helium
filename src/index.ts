@@ -50,7 +50,7 @@ lifecycle.install();
 // opens a Redis connection or publishes readiness.
 const auth: Auth = new LogtoAuth(applyAuthEnv(cfg.auth.logto));
 const kv = loadRedis(cfg);
-for (const [name, client] of kv) lifecycle.onClose(`redis:${name}`, () => client.quit());
+for (const [name, client] of kv) lifecycle.onClose(`redis:${name}`, () => client.close());
 const zincDate = new ZincDate();
 const searchCore = new SearchCore(cfg.app.searcher, logger);
 const mobileSearchCore = new MobileSearchCore(cfg.app.searcher, logger);
@@ -71,6 +71,8 @@ const releaseBoost = new ReleaseBoost(
   logger,
   cfg.app.populator.boostHours,
   cfg.app.populator.releases ?? [],
+  undefined,
+  () => !lifecycle.stopping,
 );
 const updater = new Updater(zinc, zincDate, checker, logger, populator, releaseBoost, lifecycle);
 

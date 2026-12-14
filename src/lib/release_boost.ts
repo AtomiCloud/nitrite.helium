@@ -1,4 +1,4 @@
-import type Redis from 'ioredis';
+import type { KeyValue } from './kv.ts';
 import type { Logger } from 'pino';
 import type { ScheduledRelease } from '../config/populator.config.ts';
 
@@ -61,11 +61,13 @@ const activeReleases = (releases: ScheduledRelease[], nowSec: number, hours: num
 
 class ReleaseBoost {
   constructor(
-    private readonly redis: Redis,
+    private readonly redis: KeyValue,
     private readonly logger: Logger,
     private readonly hours: number = RELEASE_BOOST_HOURS,
     private readonly releases: ScheduledRelease[] = [],
     private readonly key: string = RELEASE_BOOST_KEY,
+    // Write admission: false once a stop is pending (a read that returns during drain must not start a write).
+    private readonly canWrite: () => boolean = () => true,
   ) {
     for (const r of releases) {
       const problem = releaseProblem(r);
@@ -74,14 +76,17 @@ class ReleaseBoost {
   }
 
   // Boost newly detected dates plus any announced release that is open now.
-  async Add(detected: string[]): Promise<void> {
+  // Resolves true when nothing was left to write or the write happened; false when the write was not
+  // admitted because a stop became pending after the read.
+  async Add(detected: string[]): Promise<boolean> {
     const nowSec = Math.floor(Date.now() / 1000);
     const scheduled = activeReleases(this.releases, nowSec, this.hours);
-    if (detected.length === 0 && scheduled.length === 0) return;
+    if (detected.length === 0 && scheduled.length === 0) return true;
 
     // A read failure throws (the caller logs it): never overwrite live boosts
     // we could not read. Only unparseable content starts a fresh map.
     const raw = await this.redis.get(this.key);
+    if (!this.canWrite()) return false;
     let dates: BoostDates = {};
     if (raw) {
       try {
@@ -94,7 +99,7 @@ class ReleaseBoost {
     for (const s of scheduled) dates = mergeBoost(dates, s.dates, nowSec, s.untilSec);
 
     const exps = Object.values(dates);
-    if (exps.length === 0) return;
+    if (exps.length === 0) return true;
     await this.redis.set(this.key, JSON.stringify({ dates }), 'EX', Math.max(1, Math.max(...exps) - nowSec));
     this.logger.info(
       {
@@ -105,6 +110,7 @@ class ReleaseBoost {
       },
       'Release boost: dates at full power',
     );
+    return true;
   }
 }
 

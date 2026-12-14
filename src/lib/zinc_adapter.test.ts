@@ -140,3 +140,34 @@ describe('ZincAdapter uses the machine (tin-class) robot routes', () => {
     ]);
   });
 });
+
+describe('ZincAdapter refund uses the machine (tin-class) routes (HELIUM-R5-01)', () => {
+  test('refund worklist and refund action go to Booking/machine/refund, never the admin-only paths', async () => {
+    // Arrange
+    const calls: { url: string; method: string }[] = [];
+    const api = new RealApi({
+      baseUrl: 'http://zinc.fixture.local',
+      customFetch: async (input: string | URL | Request, init?: RequestInit) => {
+        calls.push({ url: String(input), method: init?.method ?? 'GET' });
+        const body = String(input).endsWith('/machine/refund') ? '[{"id":"b1"}]' : '{"id":"b1"}';
+        return new Response(body, { status: 200, headers: { 'content-type': 'application/json' } });
+      },
+    } as never);
+    const utility = {
+      toResult: (f: () => Promise<{ data: unknown }>) => Res.async(async () => Ok((await f()).data)),
+    } as unknown as Utility;
+    const a = new ZincAdapter(api, utility);
+
+    // Act
+    const list = await a.RefundCandidates().serial();
+    const refund = await a.Refund('b1').serial();
+
+    // Assert
+    list.should.eql(['ok', [{ id: 'b1' }]]);
+    refund[0].should.equal('ok');
+    calls.should.eql([
+      { url: 'http://zinc.fixture.local/api/v1.0/Booking/machine/refund', method: 'GET' },
+      { url: 'http://zinc.fixture.local/api/v1.0/Booking/machine/refund/b1', method: 'POST' },
+    ]);
+  });
+});

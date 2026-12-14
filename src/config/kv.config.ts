@@ -1,3 +1,4 @@
+import 'reflect-metadata'; // decorator type metadata must exist before the class is defined (Map conversion)
 import {
   IsBoolean,
   IsInt,

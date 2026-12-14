@@ -91,15 +91,16 @@ class ZincAdapter implements SchedulePort, BookingPort {
 
   RefundCandidates(): Result<BookingRef[], DependencyError> {
     return this.call<BookingRef[]>(
-      () => this.zinc.vBookingRefundDetail('1.0'),
+      () => this.zinc.vBookingMachineRefundDetail('1.0'),
       'Failed to retrieve list of tickets to be refunded',
     ).map(t => t.map(x => ({ id: x.id })));
   }
 
   Refund(id: string): Result<void, DependencyError> {
-    return this.call<unknown>(() => this.zinc.vBookingRefundCreate(id, '1.0'), `Failed to refund ticket ${id}`).map(
-      () => undefined,
-    );
+    return this.call<unknown>(
+      () => this.zinc.vBookingMachineRefundCreate(id, '1.0'),
+      `Failed to refund ticket ${id}`,
+    ).map(() => undefined);
   }
 
   StuckBuying(stuckForMinutes: number): Result<BookingRef[], DependencyError> {

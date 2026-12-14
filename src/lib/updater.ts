@@ -53,10 +53,20 @@ class Updater {
       problem = walked.failure.message;
     }
 
-    // Effect boundary 1: the bulk write. Not started once a stop is requested.
-    if (this.lifecycle?.stopping) return problem != null ? failed(problem) : interrupted;
+    // Effect order: boost FIRST, then the bulk write. The newly released dates are computed from the walk and
+    // the previously open set (pure), so nothing has to be persisted between the two effects: if a stop lands
+    // after the boost, the bulk write is simply not started, the next run re-discovers the same dates as
+    // unreleased and re-boosts them (idempotent merge). The reverse order could commit the dates and lose the
+    // boost for good (the checker would then read them as already open).
+    const released = newlyReleased(retrieved, check[1].open, d => this.zincDate.to(d));
+    const stopped = () => this.lifecycle?.stopping === true;
+    // Effect boundary 1: the release-boost write. Not started once a stop is pending.
+    if (stopped()) return problem != null ? failed(problem) : interrupted;
+    const boosted = await this.writeBoost(released);
+    if (boosted === 'failed') problem ??= 'Failed to write release boost';
+    // Effect boundary 2: the bulk write. Not started once a stop is pending (incl. one that arrived during the boost).
+    if (boosted === 'skipped' || stopped()) return problem != null ? failed(problem) : interrupted;
 
-    let released: string[] = [];
     // Nothing new on KTMB (the usual 10-minute run): nothing to store. A usable prefix of a failed walk is stored.
     if (retrieved.length > 0) {
       const stored = await this.schedules
@@ -73,32 +83,27 @@ class Updater {
         this.logger.error({ kind: stored[1].kind, cause: stored[1].cause }, stored[1].message);
         problem ??= stored[1].message;
       } else {
-        released = newlyReleased(retrieved, check[1].open, d => this.zincDate.to(d));
         this.logger.info({ released: released.length }, 'Successfully updated Zinc API on new schedules');
       }
     }
 
-    return this.settle(problem != null ? failed(problem) : done, released);
+    return problem != null ? failed(problem) : done;
   }
 
-  /**
-   * Effect boundary 2: the release-boost write (also carries configured scheduled-release windows). It is a
-   * NEW effect, so it is admitted only while no stop is pending. If a stop skipped a boost for newly released
-   * dates, that is reported as a failure (the dates are logged) instead of being silently dropped.
-   */
-  private async settle(outcome: JobOutcome, released: string[]): Promise<JobOutcome> {
-    if (this.lifecycle?.stopping) {
-      if (released.length === 0) return outcome;
-      this.logger.warn({ released }, 'Stop requested: release boost not written for newly released dates');
-      return failed('release boost not written because a stop was requested');
-    }
+  private async writeBoost(released: string[]): Promise<'written' | 'skipped' | 'failed'> {
     try {
-      await this.boost.Add(released);
+      return (await this.boost.Add(released)) ? 'written' : 'skipped';
     } catch (e) {
       this.logger.error({ error: e }, 'Failed to write release boost');
-      return outcome.ok ? failed('Failed to write release boost') : outcome;
+      return 'failed';
     }
-    return outcome;
+  }
+
+  /** Failure paths: keep the approved scheduled-release boost available while admission is open. */
+  private async settle(outcome: JobOutcome, released: string[]): Promise<JobOutcome> {
+    if (this.lifecycle?.stopping) return outcome;
+    const b = await this.writeBoost(released);
+    return b === 'failed' && outcome.ok ? failed('Failed to write release boost') : outcome;
   }
 
   private fail(e: DependencyError): JobOutcome {

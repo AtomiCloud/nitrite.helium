@@ -37,19 +37,17 @@ const destinationsFor = (
 };
 
 /**
- * The proxies the mobile streams in a multi-watch would use, resolved exactly as the searcher builder does:
+ * The proxies the streams of a mobile-admitted multi-watch would use (every stream of the cross-product, web or mobile), resolved exactly as the searcher builder does:
  * an explicit string proxy, or (`proxy: true`) every entry of the configured `;`-separated pool.
  */
-const streamProxies = (cfg: RootConfig, specs: readonly { mode: string; proxy?: string | boolean }[]): string[] =>
-  specs
-    .filter(s => s.mode === 'mobile')
-    .flatMap(s =>
-      typeof s.proxy === 'string'
-        ? [s.proxy]
-        : s.proxy === true
-          ? (cfg.app.searcher.proxy ?? '').split(';').filter(p => p.length > 0)
-          : [],
-    );
+const streamProxies = (cfg: RootConfig, specs: readonly { proxy?: string | boolean }[]): string[] =>
+  specs.flatMap(s =>
+    typeof s.proxy === 'string'
+      ? [s.proxy]
+      : s.proxy === true
+        ? (cfg.app.searcher.proxy ?? '').split(';').filter(p => p.length > 0)
+        : [],
+  );
 
 export { destinationsFor, streamProxies };
 export type { EffectCommand };

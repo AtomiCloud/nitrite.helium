@@ -45,7 +45,8 @@ class Watcher {
       if (this.lifecycle.stopping) break;
       if (sch.ok) {
         try {
-          await this.redis.publish(key, JSON.stringify(toTiming(sch.value)));
+          const sent = await this.redis.publish(key, JSON.stringify(toTiming(sch.value)));
+          if (sent === null) break; // stop pending at the transport command
           failureCount = 0;
           successes++;
         } catch (e) {

@@ -70,9 +70,14 @@ describe('proxies are part of the effective destinations', () => {
       true,
       destinationsFor(c, 'login', { proxies: ['http://p.example.com:1'] }),
     );
-    const streamPool = streamProxies(c, [{ mode: 'mobile', proxy: true }]);
-    const streamExplicit = streamProxies(c, [{ mode: 'mobile', proxy: 'http://u:p@px.fixture.local:3128' }]);
-    const webIgnored = streamProxies(c, [{ mode: 'web', proxy: 'http://p.example.com:1' }]);
+    const streamPool = streamProxies(c, [{ proxy: true }]);
+    const streamExplicit = streamProxies(c, [{ proxy: 'http://u:p@px.fixture.local:3128' }]);
+    // a mixed run: the full cross-product is fenced, including web streams next to a mobile one
+    const mixed = streamProxies(c, [
+      { proxy: 'http://px.fixture.local:3128' },
+      { proxy: 'http://web.example.com:1' },
+      {},
+    ]);
 
     // Assert
     (loginReal.denial('login') ?? '').should.containEql('p.example.com');
@@ -91,6 +96,13 @@ describe('proxies are part of the effective destinations', () => {
         destinationsFor(c, 'multi-watch-mobile', { dryRun: true, proxies: streamExplicit }),
       ).denial('mw') === undefined
     ).should.be.true();
-    webIgnored.should.eql([]);
+    mixed.should.eql(['http://px.fixture.local:3128', 'http://web.example.com:1']);
+    (
+      new EffectPolicy(
+        'lapras',
+        true,
+        destinationsFor(c, 'multi-watch-mobile', { dryRun: true, proxies: mixed }),
+      ).denial('mw') ?? ''
+    ).should.containEql('web.example.com');
   });
 });

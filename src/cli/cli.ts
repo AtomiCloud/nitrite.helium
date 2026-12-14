@@ -15,7 +15,7 @@ import type { Authenticator } from '../lib/authenticator.ts';
 import type { From, StreamSpec } from '../domain/interface.ts';
 import type { Lifecycle } from '../system/lifecycle.ts';
 import { EffectPolicy } from '../lib/effect_policy.ts';
-import { KTMB_API_URL, KTMB_APP_URL } from '../domain/mobile_search_core.ts';
+import { destinationsFor, type EffectCommand } from '../lib/destinations.ts';
 import type { JobOutcome } from '../lib/outcome.ts';
 
 /** Thrown after `err()` has scheduled the (cleanup-routed) nonzero exit, to stop the command. */
@@ -48,17 +48,10 @@ class Cli {
     throw new CliAbort(message);
   }
 
-  private get policy(): EffectPolicy {
-    const s = this.cfg.app.searcher;
-    return new EffectPolicy(this.cfg.app.landscape, this.cfg.app.allowLocalEffects ?? false, [
-      `${this.cfg.zinc.scheme}://${this.cfg.zinc.domain}`,
-      s.apiUrl ?? KTMB_API_URL,
-      s.appUrl ?? KTMB_APP_URL,
-    ]);
-  }
-
-  private requireEffects(action: string): void {
-    const why = this.policy.denial(action);
+  private requireEffects(action: string, command: EffectCommand, dryRun = false): void {
+    const destinations = destinationsFor(this.cfg, command, { dryRun });
+    const policy = new EffectPolicy(this.cfg.app.landscape, this.cfg.app.allowLocalEffects ?? false, destinations);
+    const why = policy.denial(action);
     if (why != null) this.err(why);
   }
 
@@ -167,7 +160,7 @@ class Cli {
       .command('refunder')
       .description('Initiate Refund Process')
       .action(async () => {
-        this.requireEffects('refunder');
+        this.requireEffects('refunder', 'refunder');
         await this.exitWith(await this.refunder.Refund());
       });
 
@@ -175,7 +168,7 @@ class Cli {
       .command('reverter')
       .description('Initiate Reverting Process')
       .action(async () => {
-        this.requireEffects('reverter');
+        this.requireEffects('reverter', 'reverter');
         await this.exitWith(await this.reverter.Revert());
       });
 
@@ -240,7 +233,8 @@ class Cli {
             if (targets.length === 0) this.err('No targets provided (-d)');
             if (specs.length === 0) this.err('No settings provided (-s)');
             // a mobile stream uses a live KTMB session token (the real account)
-            if (specs.some(s => s.mode === 'mobile')) this.requireEffects('multi-watch with mobile streams');
+            if (specs.some(s => s.mode === 'mobile'))
+              this.requireEffects('multi-watch with mobile streams', 'multi-watch-mobile', dryRun ?? false);
 
             // commutative cross product: every target polled by every setting
             const entries: WatchEntry[] = targets.flatMap(t => specs.map(spec => ({ d: t.d, from: t.from, spec })));
@@ -310,7 +304,7 @@ class Cli {
           out?: string;
           proxy?: string;
         }) => {
-          this.requireEffects('login');
+          this.requireEffects('login', 'login');
           if (email == null) this.err('Email is required, -e <email>');
           if (password == null) this.err('Password is required, -p <password>');
           const outFile = out ?? 'ktmb.token';

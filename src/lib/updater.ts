@@ -30,15 +30,17 @@ class Updater {
   /** Returns a typed outcome: `ok` also for "nothing new"; `failed` when dependency work failed. */
   async Update(): Promise<JobOutcome> {
     const j = await this.schedules.Timings('JToW').serial();
-    const w = await this.schedules.Timings('WToJ').serial();
+    if (j[0] === 'ok' && this.lifecycle?.stopping) return interrupted;
+    const w = j[0] === 'ok' ? await this.schedules.Timings('WToJ').serial() : j;
     if (j[0] === 'err' || w[0] === 'err') {
       const e = j[0] === 'err' ? j[1] : (w as ['err', DependencyError])[1];
-      return this.fail(e);
+      // keep the approved scheduled-release boost available while admission is still open
+      return this.settle(this.fail(e), []);
     }
     if (this.lifecycle?.stopping) return interrupted;
 
     const check = await this.checker.Check(j[1], w[1]).serial();
-    if (check[0] === 'err') return this.fail(check[1]);
+    if (check[0] === 'err') return this.settle(this.fail(check[1]), []);
     if (this.lifecycle?.stopping) return interrupted;
 
     this.logger.info({ from: check[1].from, to: check[1].to, open: check[1].open.size }, 'Walking KTMB schedule');
@@ -51,8 +53,7 @@ class Updater {
       problem = walked.failure.message;
     }
 
-    // Effect boundary: the bulk write and the boost write are one effect group, admitted together.
-    // Once a stop is requested no new group is started; an admitted group completes (bounded by the drain).
+    // Effect boundary 1: the bulk write. Not started once a stop is requested.
     if (this.lifecycle?.stopping) return problem != null ? failed(problem) : interrupted;
 
     let released: string[] = [];
@@ -77,15 +78,27 @@ class Updater {
       }
     }
 
-    // Announced releases must boost even if the KTMB walk failed; part of the same admitted group.
+    return this.settle(problem != null ? failed(problem) : done, released);
+  }
+
+  /**
+   * Effect boundary 2: the release-boost write (also carries configured scheduled-release windows). It is a
+   * NEW effect, so it is admitted only while no stop is pending. If a stop skipped a boost for newly released
+   * dates, that is reported as a failure (the dates are logged) instead of being silently dropped.
+   */
+  private async settle(outcome: JobOutcome, released: string[]): Promise<JobOutcome> {
+    if (this.lifecycle?.stopping) {
+      if (released.length === 0) return outcome;
+      this.logger.warn({ released }, 'Stop requested: release boost not written for newly released dates');
+      return failed('release boost not written because a stop was requested');
+    }
     try {
       await this.boost.Add(released);
     } catch (e) {
       this.logger.error({ error: e }, 'Failed to write release boost');
-      problem ??= 'Failed to write release boost';
+      return outcome.ok ? failed('Failed to write release boost') : outcome;
     }
-
-    return problem != null ? failed(problem) : done;
+    return outcome;
   }
 
   private fail(e: DependencyError): JobOutcome {

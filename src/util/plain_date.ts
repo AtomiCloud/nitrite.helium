@@ -1,4 +1,14 @@
 const MS_PER_DAY = 86_400_000;
+const MIN_YEAR = 1;
+const MAX_YEAR = 9999;
+
+/** Midnight UTC of a calendar date. `Date.UTC` maps years 0-99 to 1900-1999, so set the year explicitly. */
+const utcMidnight = (year: number, month0: number, day: number): Date => {
+  const d = new Date(0);
+  d.setUTCFullYear(year, month0, day);
+  d.setUTCHours(0, 0, 0, 0);
+  return d;
+};
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 const pad = (n: number, w = 2): string => String(n).padStart(w, '0');
 
@@ -16,9 +26,8 @@ class PlainDate {
 
   /** Validated constructor; `undefined` for an impossible date. */
   static of(year: number, month: number, day: number): PlainDate | undefined {
-    if (![year, month, day].every(Number.isInteger) || year < 1 || year > 9999) return undefined;
-    const d = new Date(Date.UTC(year, month - 1, day));
-    d.setUTCFullYear(year); // years < 100 would otherwise be mapped to 19xx
+    if (![year, month, day].every(Number.isInteger) || year < MIN_YEAR || year > MAX_YEAR) return undefined;
+    const d = utcMidnight(year, month - 1, day);
     const same = d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
     return same ? new PlainDate(year, month, day) : undefined;
   }
@@ -36,12 +45,18 @@ class PlainDate {
   }
 
   private get epochDay(): number {
-    return Math.round(Date.UTC(this.year, this.month - 1, this.day) / MS_PER_DAY);
+    return Math.round(utcMidnight(this.year, this.month - 1, this.day).getTime() / MS_PER_DAY);
+  }
+
+  /** Result is revalidated against the supported year range; arithmetic that leaves it throws. */
+  private static fromDate(d: Date): PlainDate {
+    const r = PlainDate.of(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+    if (r === undefined) throw new RangeError('date arithmetic left the supported range 0001-01-01..9999-12-31');
+    return r;
   }
 
   private static fromEpochDay(n: number): PlainDate {
-    const d = new Date(n * MS_PER_DAY);
-    return new PlainDate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+    return PlainDate.fromDate(new Date(n * MS_PER_DAY));
   }
 
   addDays(days: number): PlainDate {
@@ -54,8 +69,7 @@ class PlainDate {
 
   /** Last day of the month, `months` months after this date's month. */
   endOfMonthAfter(months: number): PlainDate {
-    const d = new Date(Date.UTC(this.year, this.month - 1 + months + 1, 0));
-    return new PlainDate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+    return PlainDate.fromDate(utcMidnight(this.year, this.month - 1 + months + 1, 0));
   }
 
   compare(other: PlainDate): number {

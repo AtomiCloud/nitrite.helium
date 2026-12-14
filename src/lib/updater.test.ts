@@ -101,3 +101,55 @@ describe('Updater outcomes', () => {
     o.ok.should.be.false();
   });
 });
+
+describe('Updater effect gating and fallback boost', () => {
+  test('a stop during the bulk update prevents the (new) boost write', async () => {
+    // Arrange
+    const lc = new Lifecycle({ exit: () => {}, log: () => {} });
+    const s = setup({ rows: [row(1)] }, lc);
+    const orig = (s.u as unknown as { schedules: SchedulePort }).schedules.BulkUpdate;
+    (s.u as unknown as { schedules: SchedulePort }).schedules.BulkUpdate = rows => {
+      void lc.shutdown(); // stop arrives during the write
+      return orig(rows);
+    };
+
+    // Act
+    const o = await s.u.Update();
+
+    // Assert
+    s.writes.length.should.equal(1);
+    s.boosts.length.should.equal(0);
+    o.ok.should.be.false(); // newly released dates were not boosted: reported, not silent
+  });
+
+  test('a failed timings read still runs the scheduled-release boost while admission is open, and stays failed', async () => {
+    // Arrange
+    const s = setup({ rows: [] });
+    (s.u as unknown as { schedules: SchedulePort }).schedules.Timings = () =>
+      Err({ kind: 'dependency_failed', message: 'zinc down', cause: {} } as never);
+
+    // Act
+    const o = await s.u.Update();
+
+    // Assert
+    s.boosts.should.eql([[]]);
+    o.ok.should.be.false();
+  });
+
+  test('after a stop request the fallback boost is not started', async () => {
+    // Arrange
+    const lc = new Lifecycle({ exit: () => {}, log: () => {} });
+    const s = setup({ rows: [] }, lc);
+    (s.u as unknown as { schedules: SchedulePort }).schedules.Timings = () => {
+      void lc.shutdown();
+      return Err({ kind: 'dependency_failed', message: 'zinc down', cause: {} } as never);
+    };
+
+    // Act
+    const o = await s.u.Update();
+
+    // Assert
+    s.boosts.length.should.equal(0);
+    o.ok.should.be.false();
+  });
+});

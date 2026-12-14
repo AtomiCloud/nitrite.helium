@@ -1,0 +1,59 @@
+import { describe, test } from 'bun:test';
+import 'should';
+import { destinationsFor } from './destinations.ts';
+import { EffectPolicy } from './effect_policy.ts';
+import type { RootConfig } from '../config/root.config.ts';
+
+const cfg = (over: { logto?: string; redis?: string; zinc?: string } = {}): RootConfig =>
+  ({
+    zinc: { scheme: 'http', domain: over.zinc ?? 'zinc-api' },
+    auth: {
+      logto: {
+        tokenEndpoint: over.logto ?? 'http://logto:3001/oidc/token',
+        clientId: 'c',
+        clientSecret: 's',
+        resource: 'https://api.nitrite.local',
+      },
+    },
+    kv: new Map([['live', { endpoints: new Map([['0', over.redis ?? 'redis-fixture:6379']]) }]]),
+    app: {
+      landscape: 'lapras',
+      searcher: { apiUrl: 'http://ktmb.fixture.local', appUrl: 'http://ktmb.fixture.local' },
+    },
+  }) as unknown as RootConfig;
+
+const denial = (c: RootConfig, command: Parameters<typeof destinationsFor>[1], dryRun = false, env = {}) =>
+  new EffectPolicy('lapras', true, destinationsFor(c, command, { dryRun, env })).denial(command);
+
+describe('effective destinations checked by each command', () => {
+  test('all-fixture bindings are allowed with the opt-in', () => {
+    // Arrange / Act / Assert
+    for (const c of ['refunder', 'reverter', 'login', 'multi-watch-mobile'] as const)
+      (denial(cfg(), c) === undefined).should.be.true();
+  });
+
+  test('refunder/reverter: a real Logto token endpoint (config or env overlay) is refused', () => {
+    // Arrange
+    const real = cfg({ logto: 'https://auth.example.com/oidc/token' });
+
+    // Act / Assert
+    (denial(real, 'refunder') ?? '').should.containEql('auth.example.com');
+    (
+      denial(cfg(), 'reverter', false, { NITRITE_AUTH__TOKEN_ENDPOINT: 'https://auth.example.com/t' }) ?? ''
+    ).should.containEql('auth.example.com');
+  });
+
+  test('non-dry mobile multi-watch is refused when Redis is not a fixture; dry-run does not touch Redis', () => {
+    // Arrange
+    const real = cfg({ redis: 'redis.prod.example.com:6379' });
+
+    // Act / Assert
+    (denial(real, 'multi-watch-mobile', false) ?? '').should.containEql('redis.prod.example.com');
+    (denial(real, 'multi-watch-mobile', true) === undefined).should.be.true();
+  });
+
+  test('a real Zinc host is refused for refunder', () => {
+    // Arrange / Act / Assert
+    (denial(cfg({ zinc: 'api.zinc.example.com' }), 'refunder') ?? '').should.containEql('api.zinc.example.com');
+  });
+});

@@ -47,6 +47,8 @@ zinc:
     enabled: false
 
 scheduler:
+  # -- Explicit flag read by Chart.yaml `condition: scheduler.enabled`. Read-only against zinc and KTMB schedule pages.
+  enabled: true
   serviceTree:
     <<: *serviceTree
     module: scheduler
@@ -68,6 +70,8 @@ scheduler:
   logtoAuth: *logtoAuth
 
 refunder:
+  # -- Mutating job (posts refunds to zinc). Fail closed: off unless a landscape overlay opts in.
+  enabled: false
   serviceTree:
     <<: *serviceTree
     module: refunder
@@ -86,6 +90,8 @@ refunder:
   logtoAuth: *logtoAuth
 
 reverter:
+  # -- Mutating job (reverts bookings in zinc). Fail closed: off unless a landscape overlay opts in.
+  enabled: false
   serviceTree:
     <<: *serviceTree
     module: reverter

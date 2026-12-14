@@ -20,6 +20,7 @@ A Chart to deploy Bun Cronjob
 | image.repository | string | `"nitrite-helium-scheduler"` |  |
 | image.tag | string | `""` |  |
 | imagePullSecrets | list | `[]` |  |
+| livenessProbe | object | `{"enabled":true,"failureThreshold":3,"initialDelaySeconds":5,"periodSeconds":30,"timeoutSeconds":5}` | Cheap process-table liveness check; a hung run is bounded by `activeDeadlineSeconds` |
 | logtoAuth | object | `{"enabled":true,"keys":{"CLIENT_ID":"NITRITE_AUTH__CLIENT_ID","CLIENT_SECRET":"NITRITE_AUTH__CLIENT_SECRET","RESOURCE":"NITRITE_AUTH__RESOURCE","SCOPES":"NITRITE_AUTH__SCOPES","TIMEOUT_SECONDS":"NITRITE_AUTH__TIMEOUT_SECONDS","TOKEN_ENDPOINT":"NITRITE_AUTH__TOKEN_ENDPOINT"},"secretName":""}` | Logto M2M auth wiring (NITRITE_AUTH__*). Referenced from a Secret, never inlined. Non-secret defaults live in app/*.config.yaml (auth.logto.*). |
 | logtoAuth.enabled | bool | `true` | Render explicit secretKeyRef env (optional keys); envFromSecret also carries them |
 | logtoAuth.keys | object | `{"CLIENT_ID":"NITRITE_AUTH__CLIENT_ID","CLIENT_SECRET":"NITRITE_AUTH__CLIENT_SECRET","RESOURCE":"NITRITE_AUTH__RESOURCE","SCOPES":"NITRITE_AUTH__SCOPES","TIMEOUT_SECONDS":"NITRITE_AUTH__TIMEOUT_SECONDS","TOKEN_ENDPOINT":"NITRITE_AUTH__TOKEN_ENDPOINT"}` | Secret key per variable |
@@ -31,6 +32,7 @@ A Chart to deploy Bun Cronjob
 | preStopSleepSeconds | int | `3` | preStop sleep before SIGTERM (cache-and-drain.md section 2) |
 | secretEnv | object | `{}` | Extra env from Secret keys: ENV_NAME: {secret, key} |
 | terminationGracePeriodSeconds | int | `18` | Pod grace period (cache-and-drain.md section 2) |
+| readinessProbe | object | `{"enabled":true,"failureThreshold":3,"initialDelaySeconds":0,"periodSeconds":5,"timeoutSeconds":2}` | Job-appropriate readiness: the merged landscape config is mounted and readable. Deployment surge settings are not applicable to a CronJob |
 | resources | object | `{}` |  |
 | restartPolicy | string | `"Never"` |  |
 | schedule | string | `"@midnight"` |  |

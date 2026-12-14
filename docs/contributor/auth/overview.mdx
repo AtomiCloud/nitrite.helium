@@ -7,4 +7,67 @@ status: stable
 
 Helium calls zinc with a Logto access token obtained through OAuth2 `client_credentials` (`LogtoAuth` in `src/lib/auth.ts`). Tokens are cached until 30 seconds before expiry and concurrent callers share one request. Errors never include the secret, token or response body.
 
-Zinc authorises on the token's `roles` claim, so the helium client needs the `tin` role. Configuration keys, environment overrides, the zinc policy table and the local live check are documented in [AUTH.md](../../AUTH.md).
+Zinc authorises on the token's `roles` claim, so the helium client needs the `tin` role. Descope and its access key are gone.
+
+- Features: [feature map](./features/index.mdx)
+- Surfaces: [surface map](./surfaces/index.mdx)
+
+## Token request
+
+`POST <tokenEndpoint>` with `Authorization: Basic base64(clientId:clientSecret)`, content type `application/x-www-form-urlencoded` and body `grant_type=client_credentials&resource=<resource>`, plus `scope=<scopes>`.
+
+Local defaults: endpoint `http://localhost:3001/oidc/token`, resource `https://api.nitrite.local`, issuer `http://localhost:3001/oidc`. Scope defaults to `tin`: the Logto M2M role `tin` owns the zinc API permission `tin`, and the token customizer maps token scope `tin` to `roles: ["tin"]`.
+
+## Behaviour
+
+- The token is cached until 30 seconds before `expires_in`. Concurrent callers share one request. Failures are not cached.
+- The request times out after `timeoutSeconds` (default 10) through an `AbortController`.
+- Errors carry only the status or the OAuth `error` code.
+
+## Authorization in zinc
+
+Zinc reads the `roles` array of the access token; there is no scope-to-role mapping. The helium M2M app needs the role `tin`. Admin is not required. These are the zinc endpoints helium uses:
+
+| Call                                                                         | Policy                 |
+| ---------------------------------------------------------------------------- | ---------------------- |
+| `GET schedule/latest`, `PUT schedule/bulk`                                   | `AdminOrTin`           |
+| `GET booking/refund`, `POST booking/refund/{id}`, `POST booking/revert/{id}` | `AdminOrTin`           |
+| `GET booking/{id}`                                                           | any authenticated user |
+| `GET timing/{direction}`, `GET schedule/range/{from}/{to}`                   | anonymous              |
+
+## Configuration
+
+File keys are `auth.logto.{tokenEndpoint,clientId,clientSecret,resource,scopes,timeoutSeconds}` (also `ATOMI_AUTH__LOGTO__*`). The shared env overlay wins (identical in tin): `NITRITE_AUTH__TOKEN_ENDPOINT`, `__CLIENT_ID`, `__CLIENT_SECRET`, `__RESOURCE`, `__SCOPES` (space separated, default `tin`) and `__TIMEOUT_SECONDS`.
+
+For a local run, map the zinc seed `.env` values `LOGTO_HELIUM_CLIENT_ID` and `LOGTO_HELIUM_CLIENT_SECRET` to `NITRITE_AUTH__CLIENT_ID` and `NITRITE_AUTH__CLIENT_SECRET`. Never commit them.
+
+Regenerate the config schemas with `pls generate:config:schema`, then copy the result to both chart `app/` directories.
+
+## Deployment wiring
+
+`infra/cron_chart` renders optional `secretKeyRef` env for all six `NITRITE_AUTH__*` variables (values `logtoAuth.{enabled,secretName,keys}`); the pod env keeps the `NITRITE_AUTH__*` names the app reads.
+
+`infra/root_chart` declares one ExternalSecret per folder against the platform SecretStore. Carbon renders that store; this chart does not provision one.
+
+- `/helium` becomes Secret `helium` with keys `HELIUM_<KEY>`.
+- Each enabled job folder `/helium/<module>` becomes Secret `helium-<module>` with keys `HELIUM_<MODULE>_<KEY>`.
+
+So the Logto keys live in Infisical as `/helium/NITRITE_AUTH__CLIENT_ID` and materialize as `HELIUM_NITRITE_AUTH__CLIENT_ID`. A job-folder key the app needs under another name is mapped with the cron chart's `secretEnv` (`ENV_NAME: {secret, key}`). The tin poller creates helium Jobs with the same refs (`poller.pollee.authSecretRef`), so its key names must be the prefixed ones too. Nothing secret is written to a chart.
+
+### Local fixture secrets
+
+`values.lapras.yaml` sets `secrets.enabled: false` because the local k3d cluster has no platform store. Create the Secret out of band from a gitignored env file, using the prefixed key names:
+
+```bash
+kubectl -n <ns> create secret generic helium --from-env-file=.env.local-helium   # HELIUM_NITRITE_AUTH__CLIENT_ID=...
+```
+
+Local landscapes also keep the mutating jobs (`refunder`, `reverter`) disabled, so the local Secret only needs the service folder and the `scheduler` job.
+
+## Local live check
+
+```bash
+LOGTO_SEED_ENV=<zinc>/infra/local/logto/.env ZINC_URL=http://localhost:9002 bun scripts/live/logto-live.ts
+```
+
+The script uses the real `LogtoAuth`. It checks that the token carries roles `[tin]`, that no token gives 401, that the helium provider gets 200 on `GET /api/v1.0/booking/refund` and that a plain user gets 403. It never runs pollers or touches KTMB.

@@ -25,7 +25,7 @@ zinc:
   enable: false
 
 scheduler:
-  enable: true
+  enabled: true
   image:
     repository: ghcr.io/atomicloud/nitrite.helium/nitrite-helium
   serviceTree:
@@ -42,7 +42,7 @@ scheduler:
       cpu: '250m'
 
 refunder:
-  enable: true
+  enabled: true
   image:
     repository: ghcr.io/atomicloud/nitrite.helium/nitrite-helium
   serviceTree:
@@ -59,7 +59,7 @@ refunder:
       cpu: '125m'
 
 reverter:
-  enable: true
+  enabled: true
   image:
     repository: ghcr.io/atomicloud/nitrite.helium/nitrite-helium
   serviceTree:

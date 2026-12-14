@@ -1,0 +1,30 @@
+---
+title: 'Termination and probes'
+description: 'How the CronJob pods drain, which probes they carry and why rollout surge does not apply'
+date: 2026-12-14
+status: stable
+tags: [scheduler, helm]
+surfaces:
+  - ../surfaces/schedule.mdx
+  - ../surfaces/refunder.mdx
+  - ../surfaces/reverter.mdx
+---
+
+`infra/cron_chart` follows the smooth-deploy set in diene-corpus `concepts/cache-and-drain.md` section 2, adapted to a run-to-completion workload.
+
+| Setting                         | Value | CronJob meaning                                                                     |
+| ------------------------------- | ----- | ----------------------------------------------------------------------------------- |
+| `terminationGracePeriodSeconds` | 18    | The pod has 18 seconds after SIGTERM to finish its batch and close Redis/telemetry. |
+| `preStopSleepSeconds`           | 3     | `preStop: sleep 3` before SIGTERM.                                                  |
+| `readinessProbe`                | exec  | `test -r <configMountPath>/<landscape>.config.yaml`: the merged config is mounted.  |
+| `livenessProbe`                 | exec  | `test -r /proc/1/status`: a cheap process-table check.                              |
+
+## Why the probes look like this
+
+A CronJob pod serves no traffic, so "ready" cannot mean "accepting requests". The one precondition a run cannot start without is its mounted landscape config, so that is what readiness checks. Liveness is deliberately shallow: it does not judge progress, because killing a healthy long run is worse than waiting. A hung run is bounded by `activeDeadlineSeconds` instead (900 for the scheduler job). Both probes can be switched off per job with `readinessProbe.enabled` and `livenessProbe.enabled`.
+
+## Why surge settings are not applicable
+
+`maxUnavailable: 0` and `maxSurge: 1` are fields of a Deployment rolling-update strategy. A CronJob never rolls pods: every run creates a fresh Job, and a chart upgrade only changes the template used by future runs. Overlap between runs is governed by `concurrencyPolicy` (`Forbid` for the scheduler job), which is the CronJob equivalent of not running two copies at once.
+
+The SIGTERM drain itself is app-side (`src/system/lifecycle.ts`).

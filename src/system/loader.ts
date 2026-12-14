@@ -20,7 +20,7 @@ class ConfigLoader<T extends object> {
         const keyWithoutPrefix = k.replace(this.envPrefix, '');
         const key = keyWithoutPrefix
           .split(this.envDelimiter)
-          .map(x => x.toLowerCase())
+          .map(x => x.toLowerCase().replace(/_([a-z0-9])/g, (_m, c: string) => c.toUpperCase()))
           .join('.');
         return { key, value };
       })

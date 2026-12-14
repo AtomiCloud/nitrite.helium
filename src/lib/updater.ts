@@ -1,13 +1,10 @@
-import type { Api } from './zinc/Api.ts';
-import type { Utility } from '../utility.ts';
 import type { ZincDate } from '../util/zinc_date.ts';
 import type { Checker, CheckResult } from './checker.ts';
 import type { Logger } from 'pino';
 import type { Populator } from './populator.ts';
 import { Ok, type Result } from './core/result.ts';
-import type { TimingRes } from './zinc/data-contracts.ts';
 import type { RetrieveResult } from './interfaces.ts';
-import type { ProblemDetails } from '../errors/problem_details.ts';
+import type { DependencyError, SchedulePort } from './ports.ts';
 import type { ReleaseBoost } from './release_boost.ts';
 
 // Dates KTMB has newly opened: retrieved with trains, not open before.
@@ -17,10 +14,11 @@ const newlyReleased = (retrieved: RetrieveResult[], open: Set<string>, toZinc: (
     .map(r => toZinc(r.date))
     .filter(d => !open.has(d));
 
+type Gathered = [string[], string[], CheckResult, RetrieveResult[]];
+
 class Updater {
   constructor(
-    private readonly zinc: Api,
-    private readonly utility: Utility,
+    private readonly schedules: SchedulePort,
     private readonly zincDate: ZincDate,
     private readonly checker: Checker,
     private readonly logger: Logger,
@@ -28,55 +26,40 @@ class Updater {
     private readonly boost: ReleaseBoost,
   ) {}
 
-  getAll(): Result<[TimingRes, TimingRes, CheckResult, RetrieveResult[]], ProblemDetails> {
-    return this.utility
-      .toResult(() => this.zinc.vTimingDetail('JToW', '1.0'), 'Failed to get JToW train timings')
-      .andThen(j2w =>
-        this.utility
-          .toResult(() => this.zinc.vTimingDetail('WToJ', '1.0'), 'Failed to get WToJ train timings')
-          .andThen(w2j =>
-            this.checker.Check(j2w.principal?.timings ?? [], w2j.principal?.timings ?? []).map(async check => {
-              this.logger.info({ from: check.from, to: check.to, open: check.open.size }, 'Walking KTMB schedule');
-              const retrieved = await this.populator.Retrieve(check.from, check.to);
-              return [j2w, w2j, check, retrieved] as [TimingRes, TimingRes, CheckResult, RetrieveResult[]];
-            }),
-          ),
-      );
+  getAll(): Result<Gathered, DependencyError> {
+    return this.schedules.Timings('JToW').andThen(j =>
+      this.schedules.Timings('WToJ').andThen(w =>
+        this.checker.Check(j, w).map(async check => {
+          this.logger.info({ from: check.from, to: check.to, open: check.open.size }, 'Walking KTMB schedule');
+          const retrieved = await this.populator.Retrieve(check.from, check.to);
+          return [j, w, check, retrieved] as Gathered;
+        }),
+      ),
+    );
   }
 
   async Update(): Promise<void> {
-    const r = this.getAll();
-
-    const rr = r.andThen(async ([j2w, w2j, check, retrieved]): Promise<Result<string[], ProblemDetails>> => {
+    const rr = this.getAll().andThen(async ([j, w, check, retrieved]): Promise<Result<string[], DependencyError>> => {
       this.logger.info({ retrieved: retrieved.length }, 'Retrieved schedules');
-
-      const j = j2w.principal?.timings ?? [];
-      const w = w2j.principal?.timings ?? [];
 
       // Nothing new on KTMB (the usual 10-minute run): nothing to store.
       if (retrieved.length === 0) return Ok([] as string[]);
 
-      return this.utility
-        .toResult(
-          () =>
-            this.zinc.vScheduleBulkUpdate('1.0', {
-              schedules: retrieved.map(r => ({
-                date: this.zincDate.to(r.date),
-                record: {
-                  confirmed: true,
-                  jToWExcluded: j.filter(t => !r.jToW.includes(t)),
-                  wToJExcluded: w.filter(t => !r.wToJ.includes(t)),
-                },
-              })),
-            }),
-          'Failed to update Zinc API on new schedules',
+      return this.schedules
+        .BulkUpdate(
+          retrieved.map(r => ({
+            date: this.zincDate.to(r.date),
+            jToWExcluded: j.filter(t => !r.jToW.includes(t)),
+            wToJExcluded: w.filter(t => !r.wToJ.includes(t)),
+          })),
         )
         .map(() => newlyReleased(retrieved, check.open, d => this.zincDate.to(d)));
     });
     let released: string[] = [];
     if (await rr.isErr()) {
+      // The one place this job maps a failure: log it (cause preserved) and carry on.
       const e = await rr.unwrapErr();
-      this.logger.error(e, 'Failed to update Zinc API on new schedules');
+      this.logger.error({ kind: e.kind, cause: e.cause }, e.message);
     } else {
       released = await rr.unwrap();
       this.logger.info({ released: released.length }, 'Successfully updated Zinc API on new schedules');

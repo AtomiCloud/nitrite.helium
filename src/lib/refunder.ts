@@ -1,57 +1,35 @@
 import type { Logger } from 'pino';
-import type { Api } from './zinc/Api.ts';
-import type { Utility } from '../utility.ts';
-import { Res } from './core/result.ts';
-import type { BookingPrincipalRes } from './zinc/data-contracts.ts';
-import type { ProblemDetails } from '../errors/problem_details.ts';
-import { AggregatedError } from '../errors/v1/aggregate_error.ts';
+import { AggregateFailure, type BookingPort, type DependencyError } from './ports.ts';
 
 class Refunder {
   constructor(
     private readonly logger: Logger,
-    private readonly zinc: Api,
-    private readonly utility: Utility,
+    private readonly bookings: BookingPort,
   ) {}
 
   async Refund(): Promise<void> {
     this.logger.info('Starting refunding');
 
-    await this.utility
-      .toResult(() => this.zinc.vBookingRefundDetail('1.0'), 'Failed to retrieve list of tickets to be refunded')
-      .map(async tickets => {
-        const res: (['err', ProblemDetails] | ['ok', BookingPrincipalRes])[] = [];
+    const tickets = await this.bookings.RefundCandidates().serial();
+    if (tickets[0] === 'err') {
+      this.logger.error({ kind: tickets[1].kind, cause: tickets[1].cause }, tickets[1].message);
+      this.logger.info('Completed refunding');
+      return;
+    }
 
-        for (const ticket of tickets) {
-          const r = await this.utility
-            .toResult(async () => {
-              this.logger.info({ ticket: ticket.id }, 'Refunding ticket');
-              return await this.zinc.vBookingRefundCreate(ticket.id, '1.0');
-            }, `Failed to refund ticket ${ticket.id}`)
-            .serial();
-          res.push(r);
-        }
+    const failures: DependencyError[] = [];
+    for (const ticket of tickets[1]) {
+      this.logger.info({ ticket: ticket.id }, 'Refunding ticket');
+      const r = await this.bookings.Refund(ticket.id).serial();
+      if (r[0] === 'err') failures.push(r[1]);
+    }
 
-        const results = Res.all(...res.map(x => Res.fromSerial(x)));
-
-        return results.mapErr(
-          x =>
-            ({
-              data: new AggregatedError(
-                'Failed to refund tickets',
-                x.map(y => y),
-              ),
-              detail: 'Failed to some refund tickets, see sub-problems',
-              type: 'aggregate_error',
-              status: 400,
-              title: 'Failed to refund tickets',
-              traceId: 'see sub-problems',
-            }) satisfies ProblemDetails,
-        );
-      })
-      .match({
-        err: e => this.logger.error({ error: e }, 'Failed to refund tickets'),
-        ok: ok => this.logger.info({ result: ok }, 'Completed refunding'),
-      });
+    if (failures.length > 0) {
+      const agg = new AggregateFailure('Failed to refund some tickets, see errors', failures);
+      this.logger.error({ failed: failures.length, errors: agg.errors }, agg.message);
+    } else {
+      this.logger.info({ refunded: tickets[1].length }, 'Completed refunding');
+    }
     this.logger.info('Completed refunding');
   }
 }

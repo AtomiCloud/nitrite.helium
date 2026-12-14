@@ -53,10 +53,10 @@ describe('hasTrains', () => {
   const j = ['05:00:00', '06:00:00'];
   const w = ['07:00:00'];
   test('a row excluding every timing has no trains', () => {
-    expect(hasTrains({ confirmed: true, jToWExcluded: j, wToJExcluded: w }, j, w)).toBe(false);
+    expect(hasTrains({ jToWExcluded: j, wToJExcluded: w }, j, w)).toBe(false);
   });
   test('a row with any timing left has trains', () => {
-    expect(hasTrains({ confirmed: true, jToWExcluded: ['05:00:00'], wToJExcluded: w }, j, w)).toBe(true);
+    expect(hasTrains({ jToWExcluded: ['05:00:00'], wToJExcluded: w }, j, w)).toBe(true);
   });
 });
 
@@ -72,6 +72,6 @@ describe('release config validation', () => {
     expect(releaseProblem({ at: '2026-12-01T12:00:00+08:00', from: '01-03-2027', to: '31-03-2027' })).toBeUndefined();
   });
   test('hasTrains treats missing timing data as open', () => {
-    expect(hasTrains({ confirmed: true, jToWExcluded: [], wToJExcluded: [] }, [], [])).toBe(true);
+    expect(hasTrains({ jToWExcluded: [], wToJExcluded: [] }, [], [])).toBe(true);
   });
 });

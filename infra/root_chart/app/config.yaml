@@ -29,10 +29,6 @@ zinc:
   domain: 'zinc-api'
   scheme: http
 
-error:
-  scheme: http
-  enabled: true
-  host: localhost:3000
 kv:
   live:
     autoResubscribe: true

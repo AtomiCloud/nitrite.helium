@@ -1,16 +1,10 @@
 import type { Logger } from 'pino';
-import type { Api } from './zinc/Api.ts';
-import type { Utility } from '../utility.ts';
-import { Res } from './core/result.ts';
-import type { BookingPrincipalRes } from './zinc/data-contracts.ts';
-import type { ProblemDetails } from '../errors/problem_details.ts';
-import { AggregatedError } from '../errors/v1/aggregate_error.ts';
+import { AggregateFailure, type BookingPort, type DependencyError } from './ports.ts';
 
 class Reverter {
   constructor(
     private readonly logger: Logger,
-    private readonly zinc: Api,
-    private readonly utility: Utility,
+    private readonly bookings: BookingPort,
   ) {}
 
   // Only bookings stuck in Buying past this age are listed and reverted.
@@ -22,46 +16,25 @@ class Reverter {
   async Revert(): Promise<void> {
     this.logger.info('Starting reverting');
 
-    await this.utility
-      .toResult(
-        () =>
-          this.zinc.vBookingDetail('1.0', {
-            Status: 'Buying',
-            StuckForMinutes: Reverter.stuckForMinutes,
-          }),
-        'Failed to list of bookings that is in the buying state',
-      )
-      .map(async tix => {
-        const res: (['err', ProblemDetails] | ['ok', BookingPrincipalRes])[] = [];
+    const tix = await this.bookings.StuckBuying(Reverter.stuckForMinutes).serial();
+    if (tix[0] === 'err') {
+      this.logger.error({ kind: tix[1].kind, cause: tix[1].cause }, tix[1].message);
+      return;
+    }
 
-        for (const ticket of tix) {
-          const r = await this.utility
-            .toResult(async () => {
-              this.logger.info({ ticket: ticket.id }, 'Reverting ticket');
-              return await this.zinc.vBookingRevertCreate(ticket.id, '1.0');
-            }, `Failed to revert ticket ${ticket.id}`)
-            .serial();
-          res.push(r);
-        }
+    const failures: DependencyError[] = [];
+    for (const ticket of tix[1]) {
+      this.logger.info({ ticket: ticket.id }, 'Reverting ticket');
+      const r = await this.bookings.Revert(ticket.id).serial();
+      if (r[0] === 'err') failures.push(r[1]);
+    }
 
-        const results = Res.all(...res.map(x => Res.fromSerial(x)));
-
-        return results.mapErr(
-          x =>
-            ({
-              data: new AggregatedError('Failed to revert tickets', x),
-              detail: 'Failed to revert some tickets, see sub-problems',
-              type: 'aggregate_error',
-              status: 400,
-              title: 'Failed to revert tickets',
-              traceId: 'see sub-problems',
-            }) satisfies ProblemDetails,
-        );
-      })
-      .match({
-        err: e => this.logger.error({ error: e }, 'Failed to revert tickets'),
-        ok: ok => this.logger.info({ result: ok }, 'Completed reverting'),
-      });
+    if (failures.length > 0) {
+      const agg = new AggregateFailure('Failed to revert some tickets, see errors', failures);
+      this.logger.error({ failed: failures.length, errors: agg.errors }, agg.message);
+    } else {
+      this.logger.info({ reverted: tix[1].length }, 'Completed reverting');
+    }
   }
 }
 

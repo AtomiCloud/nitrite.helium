@@ -1,6 +1,6 @@
 serviceTree: &serviceTree
   landscape: lapras
-  platform: snatcherseal
+  platform: nitrite
   service: &service helium
   module: pollee
   layer: '2'
@@ -18,8 +18,8 @@ bromine:
     name: *service
     # -- Infisical Token Reference
     ref:
-      clientId: SNATCHERSEAL_HELIUM_CLIENT_ID
-      clientSecret: SNATCHERSEAL_HELIUM_CLIENT_SECRET
+      clientId: NITRITE_HELIUM_CLIENT_ID
+      clientSecret: NITRITE_HELIUM_CLIENT_SECRET
 
   target: &target helium
 
@@ -29,7 +29,7 @@ zinc:
   api:
     configMountPath: /app/Config
     image:
-      repository: ghcr.io/atomicloud/snatcherseal.zinc/api
+      repository: ghcr.io/atomicloud/nitrite.zinc/api
 
   migration:
     enabled: false

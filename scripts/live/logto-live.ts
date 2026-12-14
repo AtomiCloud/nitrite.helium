@@ -20,7 +20,7 @@ for (const l of readFileSync(seed, 'utf8').split('\n')) {
 const logto = `http://localhost:${env.LOGTO_PORT ?? '3001'}`;
 const admin = `http://localhost:${env.LOGTO_ADMIN_PORT ?? '3002'}`;
 const zinc = process.env.ZINC_URL ?? 'http://localhost:9002';
-const resource = env.LOGTO_API_RESOURCE ?? 'https://api.snatcherseal.local';
+const resource = env.LOGTO_API_RESOURCE ?? 'https://api.nitrite.local';
 const path = '/api/v1.0/booking/refund'; // GET, policy AdminOrTin, read-only
 
 let fail = 0;

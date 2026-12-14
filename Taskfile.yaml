@@ -1,12 +1,12 @@
 version: '3'
 vars:
-  PLATFORM: snatcherseal
+  PLATFORM: nitrite
   SERVICE: helium
   USER: kirinnee/
 
   CHART_PATH: infra/root_chart
-  RELEASE_NAME: snatcherseal-helium
-  ZINC_API: http://api.zinc.snatcherseal.lapras.lvh.me:20010
+  RELEASE_NAME: nitrite-helium
+  ZINC_API: http://api.zinc.nitrite.lapras.lvh.me:20010
 
 includes:
   docker: tasks/Taskfile.docker.yaml
@@ -45,7 +45,7 @@ tasks:
       - task: util:latest-oci
         vars:
           NAME: zinc
-          OCI: ghcr.io/atomicloud/snatcherseal.zinc/root-chart
+          OCI: ghcr.io/atomicloud/nitrite.zinc/root-chart
 
   sdk:gen:
     desc: Generate the SDK

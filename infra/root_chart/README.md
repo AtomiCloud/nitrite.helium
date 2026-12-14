@@ -11,7 +11,7 @@ Root Chart to a single Service
 | file://../cron_chart | scheduler(bun-cron-chart) | 0.1.0 |
 | file://../cron_chart | refunder(bun-cron-chart) | 0.1.0 |
 | file://../cron_chart | reverter(bun-cron-chart) | 0.1.0 |
-| oci://ghcr.io/atomicloud/snatcherseal.zinc | zinc(root-chart) | 1.26.0 |
+| oci://ghcr.io/atomicloud/nitrite.zinc | zinc(root-chart) | 1.26.0 |
 | oci://ghcr.io/atomicloud/sulfoxide.bromine | bromine(sulfoxide-bromine) | 1.8.0 |
 
 ## Values
@@ -21,12 +21,12 @@ Root Chart to a single Service
 | appSettings | object | `{}` |  |
 | bromine.annotations."argocd.argoproj.io/sync-wave" | string | `"1"` |  |
 | bromine.enable | bool | `true` |  |
-| bromine.rootSecret | object | `{"name":"helium","ref":{"clientId":"SNATCHERSEAL_HELIUM_CLIENT_ID","clientSecret":"SNATCHERSEAL_HELIUM_CLIENT_SECRET"}}` | Secret of Secrets reference |
-| bromine.rootSecret.ref | object | `{"clientId":"SNATCHERSEAL_HELIUM_CLIENT_ID","clientSecret":"SNATCHERSEAL_HELIUM_CLIENT_SECRET"}` | Infisical Token Reference |
+| bromine.rootSecret | object | `{"name":"helium","ref":{"clientId":"NITRITE_HELIUM_CLIENT_ID","clientSecret":"NITRITE_HELIUM_CLIENT_SECRET"}}` | Secret of Secrets reference |
+| bromine.rootSecret.ref | object | `{"clientId":"NITRITE_HELIUM_CLIENT_ID","clientSecret":"NITRITE_HELIUM_CLIENT_SECRET"}` | Infisical Token Reference |
 | bromine.serviceTree.<<.landscape | string | `"lapras"` |  |
 | bromine.serviceTree.<<.layer | string | `"2"` |  |
 | bromine.serviceTree.<<.module | string | `"pollee"` |  |
-| bromine.serviceTree.<<.platform | string | `"snatcherseal"` |  |
+| bromine.serviceTree.<<.platform | string | `"nitrite"` |  |
 | bromine.serviceTree.<<.service | string | `"helium"` |  |
 | bromine.storeName | string | `"helium"` | Store name to create |
 | bromine.target | string | `"helium"` |  |
@@ -40,7 +40,7 @@ Root Chart to a single Service
 | refunder.serviceTree.<<.landscape | string | `"lapras"` |  |
 | refunder.serviceTree.<<.layer | string | `"2"` |  |
 | refunder.serviceTree.<<.module | string | `"pollee"` |  |
-| refunder.serviceTree.<<.platform | string | `"snatcherseal"` |  |
+| refunder.serviceTree.<<.platform | string | `"nitrite"` |  |
 | refunder.serviceTree.<<.service | string | `"helium"` |  |
 | refunder.serviceTree.module | string | `"refunder"` |  |
 | refunder.timeZone | string | `"Asia/Singapore"` |  |
@@ -54,7 +54,7 @@ Root Chart to a single Service
 | reverter.serviceTree.<<.landscape | string | `"lapras"` |  |
 | reverter.serviceTree.<<.layer | string | `"2"` |  |
 | reverter.serviceTree.<<.module | string | `"pollee"` |  |
-| reverter.serviceTree.<<.platform | string | `"snatcherseal"` |  |
+| reverter.serviceTree.<<.platform | string | `"nitrite"` |  |
 | reverter.serviceTree.<<.service | string | `"helium"` |  |
 | reverter.serviceTree.module | string | `"reverter"` |  |
 | reverter.timeZone | string | `"Asia/Singapore"` |  |
@@ -70,16 +70,16 @@ Root Chart to a single Service
 | scheduler.serviceTree.<<.landscape | string | `"lapras"` |  |
 | scheduler.serviceTree.<<.layer | string | `"2"` |  |
 | scheduler.serviceTree.<<.module | string | `"pollee"` |  |
-| scheduler.serviceTree.<<.platform | string | `"snatcherseal"` |  |
+| scheduler.serviceTree.<<.platform | string | `"nitrite"` |  |
 | scheduler.serviceTree.<<.service | string | `"helium"` |  |
 | scheduler.serviceTree.module | string | `"scheduler"` |  |
 | serviceTree.landscape | string | `"lapras"` |  |
 | serviceTree.layer | string | `"2"` |  |
 | serviceTree.module | string | `"pollee"` |  |
-| serviceTree.platform | string | `"snatcherseal"` |  |
+| serviceTree.platform | string | `"nitrite"` |  |
 | serviceTree.service | string | `"helium"` |  |
 | zinc.api.configMountPath | string | `"/app/Config"` |  |
-| zinc.api.image.repository | string | `"ghcr.io/atomicloud/snatcherseal.zinc/api"` |  |
+| zinc.api.image.repository | string | `"ghcr.io/atomicloud/nitrite.zinc/api"` |  |
 | zinc.migration.enabled | bool | `false` |  |
 
 ----------------------------------------------

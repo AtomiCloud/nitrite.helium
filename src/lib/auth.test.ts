@@ -7,7 +7,7 @@ const cfg: LogtoConfig = {
   tokenEndpoint: 'http://localhost:3001/oidc/token',
   clientId: 'cid',
   clientSecret: SECRET,
-  resource: 'https://api.snatcherseal.local',
+  resource: 'https://api.nitrite.local',
   scopes: 'tin',
   timeoutSeconds: 2,
 };
@@ -32,7 +32,7 @@ describe('LogtoAuth', () => {
     expect(h['Content-Type']).toBe('application/x-www-form-urlencoded');
     const body = new URLSearchParams(init.body as string);
     expect(body.get('grant_type')).toBe('client_credentials');
-    expect(body.get('resource')).toBe('https://api.snatcherseal.local');
+    expect(body.get('resource')).toBe('https://api.nitrite.local');
     expect(body.get('scope')).toBe('tin');
     expect(body.get('client_secret')).toBeNull();
     expect(init.signal).toBeDefined();
@@ -128,13 +128,13 @@ describe('LogtoAuth', () => {
 });
 
 describe('applyAuthEnv', () => {
-  test('overlays SNATCHERSEAL_AUTH__* and ignores empties', () => {
+  test('overlays NITRITE_AUTH__* and ignores empties', () => {
     const out = applyAuthEnv(cfg, {
-      SNATCHERSEAL_AUTH__CLIENT_ID: 'x',
-      SNATCHERSEAL_AUTH__CLIENT_SECRET: 'y',
-      SNATCHERSEAL_AUTH__TOKEN_ENDPOINT: '',
-      SNATCHERSEAL_AUTH__TIMEOUT_SECONDS: '7',
-      SNATCHERSEAL_AUTH__SCOPES: 'a b',
+      NITRITE_AUTH__CLIENT_ID: 'x',
+      NITRITE_AUTH__CLIENT_SECRET: 'y',
+      NITRITE_AUTH__TOKEN_ENDPOINT: '',
+      NITRITE_AUTH__TIMEOUT_SECONDS: '7',
+      NITRITE_AUTH__SCOPES: 'a b',
     });
     expect(out.clientId).toBe('x');
     expect(out.clientSecret).toBe('y');

@@ -9,7 +9,7 @@ helium calls **zinc** with a Logto access token from OAuth2 `client_credentials`
 `application/x-www-form-urlencoded`, body `grant_type=client_credentials&resource=<resource>`
 
 - `scope=<scopes>`. Local defaults: endpoint `http://localhost:3001/oidc/token`,
-  resource `https://api.snatcherseal.local`, issuer `http://localhost:3001/oidc`. Scope defaults to `tin`: the Logto M2M role `tin` owns the zinc API permission `tin`, and the token customizer maps token scope `tin` to `roles:["tin"]`.
+  resource `https://api.nitrite.local`, issuer `http://localhost:3001/oidc`. Scope defaults to `tin`: the Logto M2M role `tin` owns the zinc API permission `tin`, and the token customizer maps token scope `tin` to `roles:["tin"]`.
 
 ## Behaviour
 
@@ -33,19 +33,19 @@ role **`tin`** (custom token claims); admin is not required. zinc endpoints heli
 
 File keys `auth.logto.{tokenEndpoint,clientId,clientSecret,resource,scopes,timeoutSeconds}`
 (also `ATOMI_AUTH__LOGTO__*`). Shared env overlay wins (identical in tin):
-`SNATCHERSEAL_AUTH__TOKEN_ENDPOINT`, `__CLIENT_ID`, `__CLIENT_SECRET`, `__RESOURCE`, `__SCOPES`
+`NITRITE_AUTH__TOKEN_ENDPOINT`, `__CLIENT_ID`, `__CLIENT_SECRET`, `__RESOURCE`, `__SCOPES`
 (space-separated, default `tin`), `__TIMEOUT_SECONDS`.
 
 Local run: map zinc seed `.env` `LOGTO_HELIUM_CLIENT_ID` / `LOGTO_HELIUM_CLIENT_SECRET` to
-`SNATCHERSEAL_AUTH__CLIENT_ID` / `SNATCHERSEAL_AUTH__CLIENT_SECRET`. Never commit them.
+`NITRITE_AUTH__CLIENT_ID` / `NITRITE_AUTH__CLIENT_SECRET`. Never commit them.
 Regenerate config schemas with `pls generate:config:schema` (then copy to both chart `app/` dirs).
 
 ## Deployment wiring
 
-`infra/cron_chart` renders optional `secretKeyRef` env for all six `SNATCHERSEAL_AUTH__*` variables
+`infra/cron_chart` renders optional `secretKeyRef` env for all six `NITRITE_AUTH__*` variables
 (values `logtoAuth.{enabled,secretName,keys}`; secret defaults to `envFromSecret`, the ExternalSecret-synced
 helium secret). The tin poller creates helium Jobs with the same refs (`poller.pollee.authSecretRef`).
-Required secret keys: `SNATCHERSEAL_AUTH__CLIENT_ID`, `SNATCHERSEAL_AUTH__CLIENT_SECRET`. Nothing secret
+Required secret keys: `NITRITE_AUTH__CLIENT_ID`, `NITRITE_AUTH__CLIENT_SECRET`. Nothing secret
 is written to the chart.
 
 ## Live check (local only)

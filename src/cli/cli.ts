@@ -15,7 +15,7 @@ import type { Authenticator } from '../lib/authenticator.ts';
 import type { From, StreamSpec } from '../domain/interface.ts';
 import type { Lifecycle } from '../system/lifecycle.ts';
 import { EffectPolicy } from '../lib/effect_policy.ts';
-import { destinationsFor, type EffectCommand } from '../lib/destinations.ts';
+import { destinationsFor, streamProxies, type EffectCommand } from '../lib/destinations.ts';
 import type { JobOutcome } from '../lib/outcome.ts';
 
 /** Thrown after `err()` has scheduled the (cleanup-routed) nonzero exit, to stop the command. */
@@ -48,8 +48,12 @@ class Cli {
     throw new CliAbort(message);
   }
 
-  private requireEffects(action: string, command: EffectCommand, dryRun = false): void {
-    const destinations = destinationsFor(this.cfg, command, { dryRun });
+  private requireEffects(
+    action: string,
+    command: EffectCommand,
+    opts: { dryRun?: boolean; proxies?: readonly string[] } = {},
+  ): void {
+    const destinations = destinationsFor(this.cfg, command, opts);
     const policy = new EffectPolicy(this.cfg.app.landscape, this.cfg.app.allowLocalEffects ?? false, destinations);
     const why = policy.denial(action);
     if (why != null) this.err(why);
@@ -234,7 +238,10 @@ class Cli {
             if (specs.length === 0) this.err('No settings provided (-s)');
             // a mobile stream uses a live KTMB session token (the real account)
             if (specs.some(s => s.mode === 'mobile'))
-              this.requireEffects('multi-watch with mobile streams', 'multi-watch-mobile', dryRun ?? false);
+              this.requireEffects('multi-watch with mobile streams', 'multi-watch-mobile', {
+                dryRun: dryRun ?? false,
+                proxies: streamProxies(this.cfg, specs),
+              });
 
             // commutative cross product: every target polled by every setting
             const entries: WatchEntry[] = targets.flatMap(t => specs.map(spec => ({ d: t.d, from: t.from, spec })));
@@ -304,7 +311,7 @@ class Cli {
           out?: string;
           proxy?: string;
         }) => {
-          this.requireEffects('login', 'login');
+          this.requireEffects('login', 'login', { proxies: proxy ? [proxy] : [] });
           if (email == null) this.err('Email is required, -e <email>');
           if (password == null) this.err('Password is required, -p <password>');
           const outFile = out ?? 'ktmb.token';

@@ -1,6 +1,6 @@
 import { describe, test } from 'bun:test';
 import 'should';
-import { destinationsFor } from './destinations.ts';
+import { destinationsFor, streamProxies } from './destinations.ts';
 import { EffectPolicy } from './effect_policy.ts';
 import type { RootConfig } from '../config/root.config.ts';
 
@@ -55,5 +55,42 @@ describe('effective destinations checked by each command', () => {
   test('a real Zinc host is refused for refunder', () => {
     // Arrange / Act / Assert
     (denial(cfg({ zinc: 'api.zinc.example.com' }), 'refunder') ?? '').should.containEql('api.zinc.example.com');
+  });
+});
+
+describe('proxies are part of the effective destinations', () => {
+  test('login --proxy and mobile stream proxies (explicit or pooled) must be fixtures too', () => {
+    // Arrange
+    const c = cfg();
+    (c.app.searcher as { proxy?: string }).proxy = 'http://proxy.fixture.local:8080;http://proxy.real.example.com:8080';
+
+    // Act
+    const loginReal = new EffectPolicy(
+      'lapras',
+      true,
+      destinationsFor(c, 'login', { proxies: ['http://p.example.com:1'] }),
+    );
+    const streamPool = streamProxies(c, [{ mode: 'mobile', proxy: true }]);
+    const streamExplicit = streamProxies(c, [{ mode: 'mobile', proxy: 'http://u:p@px.fixture.local:3128' }]);
+    const webIgnored = streamProxies(c, [{ mode: 'web', proxy: 'http://p.example.com:1' }]);
+
+    // Assert
+    (loginReal.denial('login') ?? '').should.containEql('p.example.com');
+    streamPool.should.eql(['http://proxy.fixture.local:8080', 'http://proxy.real.example.com:8080']);
+    (
+      new EffectPolicy(
+        'lapras',
+        true,
+        destinationsFor(c, 'multi-watch-mobile', { dryRun: true, proxies: streamPool }),
+      ).denial('mw') ?? ''
+    ).should.containEql('proxy.real.example.com');
+    (
+      new EffectPolicy(
+        'lapras',
+        true,
+        destinationsFor(c, 'multi-watch-mobile', { dryRun: true, proxies: streamExplicit }),
+      ).denial('mw') === undefined
+    ).should.be.true();
+    webIgnored.should.eql([]);
   });
 });

@@ -1,6 +1,11 @@
 import { describe, test } from 'bun:test';
 import 'should';
-import { toTiming } from './poller.ts';
+import pino from 'pino';
+import { Poller, toTiming } from './poller.ts';
+import { Lifecycle } from '../system/lifecycle.ts';
+import { PlainDate } from '../util/plain_date.ts';
+import { ZincDate } from '../util/zinc_date.ts';
+import type { KeyValue } from './kv.ts';
 
 describe('toTiming', () => {
   test('maps departure time to available seats', () => {
@@ -29,5 +34,33 @@ describe('toTiming', () => {
 
     // Assert
     t['08:00'].should.equal(7);
+  });
+});
+
+describe('Poller stop between the awaits', () => {
+  test('a stop requested during the search prevents the publish', async () => {
+    // Arrange
+    const lc = new Lifecycle({ exit: () => {}, log: () => {} });
+    let published = 0;
+    const redis = {
+      publish: async () => {
+        published++;
+        return 1;
+      },
+    } as unknown as KeyValue;
+    const poller = new Poller(pino({ enabled: false }), redis, new ZincDate(), lc);
+    const searcher = {
+      Search: async () => {
+        void lc.shutdown(); // stop arrives while the search is in flight
+        return { ok: true as const, value: [] };
+      },
+    };
+
+    // Act
+    const r = await poller.Poll(searcher, 'l', PlainDate.of(2027, 1, 1)!, 'JToW', Date.now(), 60_000, 0);
+
+    // Assert
+    published.should.equal(0);
+    r.polls.should.equal(0);
   });
 });

@@ -37,6 +37,7 @@ const setup = (walk: Walk, lc?: Lifecycle) => {
     {
       Add: async (r: string[]) => {
         boosts.push(r);
+        return true;
       },
     } as unknown as ReleaseBoost,
     lc,
@@ -103,23 +104,56 @@ describe('Updater outcomes', () => {
 });
 
 describe('Updater effect gating and fallback boost', () => {
-  test('a stop during the bulk update prevents the (new) boost write', async () => {
+  test('boost is written BEFORE the bulk update, so a stop during the bulk write cannot lose the boost (R5-02)', async () => {
     // Arrange
     const lc = new Lifecycle({ exit: () => {}, log: () => {} });
     const s = setup({ rows: [row(1)] }, lc);
-    const orig = (s.u as unknown as { schedules: SchedulePort }).schedules.BulkUpdate;
-    (s.u as unknown as { schedules: SchedulePort }).schedules.BulkUpdate = rows => {
-      void lc.shutdown(); // stop arrives during the write
-      return orig(rows);
+    const order: string[] = [];
+    const port = (s.u as unknown as { schedules: SchedulePort }).schedules;
+    const origBulk = port.BulkUpdate;
+    port.BulkUpdate = rows => {
+      order.push('bulk');
+      void lc.shutdown(); // stop arrives while the write commits
+      return origBulk(rows);
+    };
+    const origAdd = (s.u as unknown as { boost: { Add: (r: string[]) => Promise<boolean> } }).boost;
+    (s.u as unknown as { boost: { Add: (r: string[]) => Promise<boolean> } }).boost = {
+      Add: async (r: string[]) => {
+        order.push('boost');
+        s.boosts.push(r);
+        return true;
+      },
+    };
+    void origAdd;
+
+    // Act
+    const o = await s.u.Update();
+
+    // Assert: the committed date already has its boost; nothing is left pending
+    order.should.eql(['boost', 'bulk']);
+    s.boosts.should.eql([['01-01-2027']]);
+    o.ok.should.be.true();
+  });
+
+  test('a stop during the boost write prevents the bulk write, and the next run re-boosts (idempotent)', async () => {
+    // Arrange
+    const lc = new Lifecycle({ exit: () => {}, log: () => {} });
+    const s = setup({ rows: [row(1)] }, lc);
+    (s.u as unknown as { boost: { Add: (r: string[]) => Promise<boolean> } }).boost = {
+      Add: async (r: string[]) => {
+        s.boosts.push(r);
+        void lc.shutdown(); // stop arrives during the boost write
+        return true;
+      },
     };
 
     // Act
     const o = await s.u.Update();
 
     // Assert
-    s.writes.length.should.equal(1);
-    s.boosts.length.should.equal(0);
-    o.ok.should.be.false(); // newly released dates were not boosted: reported, not silent
+    s.writes.length.should.equal(0);
+    s.boosts.length.should.equal(1);
+    (o.ok && o.interrupted === true).should.be.true();
   });
 
   test('a failed timings read still runs the scheduled-release boost while admission is open, and stays failed', async () => {

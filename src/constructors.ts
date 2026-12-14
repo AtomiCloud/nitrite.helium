@@ -5,8 +5,9 @@ import { Api } from './lib/zinc/Api.ts';
 import type { ApiConfig } from './lib/zinc/http-client.ts';
 import type { ZincConfig } from './config/zinc.config.ts';
 import { parseEndpoint } from './config/kv.config.ts';
+import { LazyKv } from './lib/kv.ts';
 
-const loadRedis = (config: RootConfig): Map<string, Redis> => {
+const loadRedis = (config: RootConfig): Map<string, LazyKv> => {
   return new Map(
     [...config.kv.entries()].map(([k, v]) => {
       const ep = parseEndpoint(v.endpoints.get('0'));
@@ -29,12 +30,13 @@ const loadRedis = (config: RootConfig): Map<string, Redis> => {
         enableOfflineQueue: false,
         retryStrategy: times => (times > 3 ? null : Math.min(times * 200, 1000)),
         password: v.password,
+        // no connection until the first command (after the CLI effect-admission check)
+        lazyConnect: true,
       };
 
       if (v.tls) o.tls = {};
 
-      const redis = new Redis(o);
-      return [k, redis];
+      return [k, new LazyKv(new Redis(o))];
     }),
   );
 };

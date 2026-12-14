@@ -1,5 +1,5 @@
 import type { Logger } from 'pino';
-import type Redis from 'ioredis';
+import type { KeyValue } from './kv.ts';
 import type { SearcherBuilder } from '../domain/searcher/builder.ts';
 import type { PlainDate } from '../util/plain_date.ts';
 import type { ZincDate } from '../util/zinc_date.ts';
@@ -12,7 +12,7 @@ class Watcher {
   constructor(
     private readonly config: WatcherConfig,
     private readonly logger: Logger,
-    private readonly redis: Redis,
+    private readonly redis: KeyValue,
     private readonly builder: SearcherBuilder,
     private readonly zincDate: ZincDate,
     private readonly lifecycle: Lifecycle,

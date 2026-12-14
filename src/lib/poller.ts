@@ -1,6 +1,6 @@
 import type { PlainDate } from '../util/plain_date.ts';
 import type { Logger } from 'pino';
-import type Redis from 'ioredis';
+import type { KeyValue } from './kv.ts';
 import type { From, IScheduleSearcher } from '../domain/interface.ts';
 import type { ZincDate } from '../util/zinc_date.ts';
 import type { Lifecycle } from '../system/lifecycle.ts';
@@ -18,7 +18,7 @@ const toTiming = (schedule: readonly { departure_time: string; available_seats: 
 class Poller {
   constructor(
     private readonly logger: Logger,
-    private readonly redis: Redis,
+    private readonly redis: KeyValue,
     private readonly zincDate: ZincDate,
     private readonly lifecycle: Lifecycle,
   ) {}
@@ -47,6 +47,8 @@ class Poller {
       if (elapsed >= durationMs) break;
 
       const res = await searcher.Search(from, d);
+      // the publish is a new effect: not started once a stop was requested during the search
+      if (this.lifecycle.stopping) break;
       if (res.ok) {
         const timing = toTiming(res.value);
         polls++;

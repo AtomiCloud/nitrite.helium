@@ -114,9 +114,10 @@ class ZincAdapter implements SchedulePort, BookingPort {
   }
 
   Revert(id: string): Result<void, DependencyError> {
-    return this.call<unknown>(() => this.zinc.vBookingRevertCreate(id, '1.0'), `Failed to revert ticket ${id}`).map(
-      () => undefined,
-    );
+    return this.call<unknown>(
+      () => this.zinc.vBookingMachineRevertCreate(id, '1.0'),
+      `Failed to revert ticket ${id}`,
+    ).map(() => undefined);
   }
 }
 

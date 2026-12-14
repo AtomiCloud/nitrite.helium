@@ -2,6 +2,7 @@ import type { Logger } from 'pino';
 import type Redis from 'ioredis';
 import type { From, IScheduleSearcher } from '../domain/interface.ts';
 import type { ZincDate } from '../util/zinc_date.ts';
+import type { Lifecycle } from '../system/lifecycle.ts';
 
 /**
  * Runs a single stream: repeatedly polls one searcher against a fixed
@@ -14,6 +15,7 @@ class Poller {
     private readonly logger: Logger,
     private readonly redis: Redis,
     private readonly zincDate: ZincDate,
+    private readonly lifecycle: Lifecycle,
   ) {}
 
   async Poll(
@@ -35,7 +37,7 @@ class Poller {
     let polls = 0;
     let fails = 0;
 
-    while (true) {
+    while (!this.lifecycle.stopping) {
       const elapsed = Date.now() - startTime;
       if (elapsed >= durationMs) break;
 
@@ -68,7 +70,7 @@ class Poller {
         }
       }
 
-      await new Promise(resolve => setTimeout(resolve, delayMs));
+      await this.lifecycle.sleep(delayMs);
     }
 
     this.logger.info({ label, polls, fails }, 'Poller complete');

@@ -7,7 +7,7 @@ import type { ZincConfig } from './config/zinc.config.ts';
 
 const loadRedis = (config: RootConfig): Map<string, Redis> => {
   return new Map(
-    [...config.cache.entries()].map(([k, v]) => {
+    [...config.kv.entries()].map(([k, v]) => {
       const endpoint = v.endpoints.get('0');
       const [host, port] = endpoint?.split(':') as [string, string];
 
@@ -22,6 +22,10 @@ const loadRedis = (config: RootConfig): Map<string, Redis> => {
         enableAutoPipelining: v.enableAutoPipelining,
         keyPrefix: v.keyPrefix,
         readOnly: v.readOnly,
+        // fail fast: no client retries, no offline queue (a dead Redis must never stall a poll loop)
+        maxRetriesPerRequest: 0,
+        enableOfflineQueue: false,
+        retryStrategy: times => (times > 3 ? null : Math.min(times * 200, 1000)),
         password: v.password,
       };
 

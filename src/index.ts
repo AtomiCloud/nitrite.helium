@@ -26,6 +26,7 @@ import { Populator } from './lib/populator.ts';
 import { Refunder } from './lib/refunder.ts';
 import { Reverter } from './lib/reverter.ts';
 import { ReleaseBoost } from './lib/release_boost.ts';
+import { Lifecycle } from './system/lifecycle.ts';
 
 // start up that cannot use DI
 const landscape = process.env.LANDSCAPE;
@@ -36,12 +37,17 @@ if (landscape) paths.push(`config/app/${landscape}.config.yaml`);
 const configLoader = new ConfigLoader(prefix, delimiter, paths, RootConfig);
 const cfg = await configLoader.load();
 
+const lifecycle = new Lifecycle();
 const otel = new OtelService(cfg);
 const baseLogger = await otel.start();
 const logger = pinoCaller(baseLogger);
+// The entry point owns shutdown: stop new work, bounded drain, close Redis, flush traces, exit.
+lifecycle.onClose('telemetry', () => otel.shutdown());
+lifecycle.install();
 
 // Start DI
-const caches = loadRedis(cfg);
+const kv = loadRedis(cfg);
+for (const [name, client] of kv) lifecycle.onClose(`redis:${name}`, () => client.quit());
 const auth: Auth = new LogtoAuth(applyAuthEnv(cfg.auth.logto));
 const zincDate = new ZincDate();
 const searchCore = new SearchCore(cfg.app.searcher, logger);
@@ -50,8 +56,8 @@ const searchBuilder = new SearcherBuilder(searchCore, mobileSearchCore);
 const detailFactory = new DetailFactory(cfg.error, cfg.app);
 const utility = new Utility(detailFactory);
 
-const watcher = new Watcher(cfg.app.watcher, logger, caches.get('live')!, searchBuilder, zincDate);
-const poller = new Poller(logger, caches.get('live')!, zincDate);
+const watcher = new Watcher(cfg.app.watcher, logger, kv.get('live')!, searchBuilder, zincDate, lifecycle);
+const poller = new Poller(logger, kv.get('live')!, zincDate, lifecycle);
 const streamer = new Streamer(logger, searchBuilder, poller, zincDate);
 const authenticator = new Authenticator(logger, mobileSearchCore);
 const getter = new Get(searchBuilder);
@@ -59,7 +65,7 @@ const zinc = loadZinc(cfg.zinc, auth);
 const checker = new Checker(zinc, utility, zincDate);
 const populator = new Populator(cfg.app.populator, logger, searchBuilder);
 const releaseBoost = new ReleaseBoost(
-  caches.get('live')!,
+  kv.get('live')!,
   logger,
   cfg.app.populator.boostHours,
   cfg.app.populator.releases ?? [],
@@ -69,6 +75,7 @@ const updater = new Updater(zinc, utility, zincDate, checker, logger, populator,
 const refunder = new Refunder(logger, zinc, utility);
 const reverter = new Reverter(logger, zinc, utility);
 
-const cli = new Cli(logger, cfg, zincDate, watcher, getter, updater, refunder, reverter, streamer, authenticator);
+const cli = new Cli(logger, cfg, zincDate, watcher, getter, updater, refunder, reverter, streamer, authenticator, lifecycle);
 
-await cli.start();
+// tracked so a SIGTERM drains the running command (bounded) before Redis closes and traces flush
+await lifecycle.track(cli.start());

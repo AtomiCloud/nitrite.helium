@@ -7,7 +7,7 @@ app:
     delay: 0.5
   watcher:
     delay: 1
-cache:
+kv:
   live:
     endpoints:
       0: tin-livecache-master:6379

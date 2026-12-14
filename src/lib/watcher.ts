@@ -2,7 +2,7 @@ import type { Logger } from 'pino';
 import type Redis from 'ioredis';
 import type { SearcherBuilder } from '../domain/searcher/builder.ts';
 import type { ZincDate } from '../util/zinc_date.ts';
-import { __ } from '../utility.ts';
+import type { Lifecycle } from '../system/lifecycle.ts';
 import type { WatcherConfig } from '../config/watcher.config.ts';
 
 class Watcher {
@@ -12,6 +12,7 @@ class Watcher {
     private readonly redis: Redis,
     private readonly builder: SearcherBuilder,
     private readonly zincDate: ZincDate,
+    private readonly lifecycle: Lifecycle,
   ) {}
 
   async Watch(d: Date, startTime: number, i: number, f: 'JToW' | 'WToJ') {
@@ -22,7 +23,7 @@ class Watcher {
 
     let failureCount = 0;
 
-    while (true) {
+    while (!this.lifecycle.stopping) {
       try {
         const currentTime = Date.now();
         const elapsedTime = currentTime - startTime;
@@ -34,7 +35,7 @@ class Watcher {
         for (const s of sch) timing[s.departure_time] = s.available_seats;
         const key = `ktmb:schedule:${f}:${od}`;
         const _ = await this.redis.publish(key, JSON.stringify(timing));
-        await __(this.config.delay);
+        await this.lifecycle.sleep(this.config.delay * 1000);
       } catch (e) {
         console.error(e);
         this.logger.error({ error: e }, 'Failed to poll schedule');

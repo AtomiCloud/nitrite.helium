@@ -1,6 +1,11 @@
 import { IsBoolean, IsInt, IsOptional, IsPositive, IsString } from 'class-validator';
 
-export class CacheConfig {
+/**
+ * Key-value (signalling / coordination) client. Helium has no cache reads: it publishes schedule
+ * events and coordinates the release-boost key, so these are NOT the 50 ms cache-accelerator budgets
+ * (cache-and-drain §1); the client is still fail-fast (no retries, no offline queue).
+ */
+export class KeyValueConfig {
   @IsString({
     each: true,
   })

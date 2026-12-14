@@ -27,7 +27,6 @@ class OtelService {
   }
 
   buildNodeSDK(): NodeSDK {
-    const app = this.config.app;
     const otel = this.config.otel;
 
     const traceExporter: SpanProcessor | undefined = (() => {
@@ -78,7 +77,8 @@ class OtelService {
     })();
 
     return new NodeSDK({
-      serviceName: `${app.platform}.${app.service}.${app.module}`,
+      // No serviceName: identity (service/pod/landscape/...) comes from the pod env
+      // (OTEL_SERVICE_NAME / OTEL_RESOURCE_ATTRIBUTES via autoDetectResources) and collector enrichment.
       spanProcessor: traceExporter,
       metricReader: metricsExporter,
       textMapPropagator: new CompositePropagator({
@@ -97,8 +97,16 @@ class OtelService {
     });
   }
 
+  #sdk?: NodeSDK;
+
+  /** Flush and stop telemetry. Called by the entry point's shutdown (Lifecycle), not by a signal hook here. */
+  async shutdown(): Promise<void> {
+    await this.#sdk?.shutdown();
+  }
+
   async start(): Promise<Logger> {
     const sdk = this.buildNodeSDK();
+    this.#sdk = sdk;
     sdk.start();
 
     const logCfg = this.config.otel.logging;
@@ -122,9 +130,6 @@ class OtelService {
       transport,
     });
 
-    process.on('SIGTERM', () => {
-      sdk.shutdown().then(() => console.log('OTEL properly collector'));
-    });
     return logger;
   }
 }

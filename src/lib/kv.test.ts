@@ -154,3 +154,81 @@ describe('LazyKv recovery and transport-point admission', () => {
     f.published.should.eql([]);
   });
 });
+
+describe('LazyKv leaves recovery to the driver (R7-01)', () => {
+  const mk = (status: string, now = () => 0) => {
+    let connects = 0;
+    const f = {
+      status,
+      connect: async () => {
+        connects++;
+        f.status = 'ready';
+      },
+      publish: async () => 1,
+    };
+    const kv = new LazyKv(f as never, () => true, 1000, now);
+    return { f, kv, connects: () => connects };
+  };
+
+  test('while the driver is connecting or has a reconnect scheduled, connect() is never called by the wrapper', async () => {
+    // Arrange / Act / Assert
+    for (const s of ['connect', 'connecting', 'reconnecting', 'close']) {
+      const { kv, connects } = mk(s);
+      await kv.publish('c', 'm');
+      connects().should.equal(0);
+    }
+  });
+
+  test('a terminal client is restarted at most once per backoff window', async () => {
+    // Arrange
+    let t = 0;
+    const { f, kv, connects } = mk('end', () => t);
+
+    // Act
+    await kv.publish('c', 'm'); // restart allowed
+    f.status = 'end'; // ends again
+    t = 500;
+    const early = await kv.publish('c', 'm').then(
+      () => 'sent',
+      e => (e as Error).message,
+    );
+    f.status = 'end';
+    t = 1500;
+    await kv.publish('c', 'm'); // backoff elapsed
+
+    // Assert
+    early.should.containEql('restart backoff');
+    connects().should.equal(2);
+  });
+});
+
+describe('auto-pipelining is excluded from the effectful client (R6-02)', () => {
+  test('loadRedis refuses enableAutoPipelining=true and every shipped base config has it off', async () => {
+    // Arrange
+    const mkCfg = (auto: boolean) =>
+      ({
+        kv: new Map([
+          [
+            'live',
+            {
+              endpoints: new Map([['0', '127.0.0.1:1']]),
+              password: '',
+              autoResubscribe: false,
+              commandTimeout: 100,
+              connectTimeout: 100,
+              enableAutoPipelining: auto,
+              readOnly: false,
+            },
+          ],
+        ]),
+      }) as unknown as RootConfig;
+
+    // Act / Assert
+    (() => loadRedis(mkCfg(true))).should.throw(/enableAutoPipelining/);
+    for (const dir of ['config/app', 'infra/cron_chart/app', 'infra/root_chart/app']) {
+      const text = await Bun.file(`${dir}/config.yaml`).text();
+      text.should.match(/enableAutoPipelining: false/);
+      text.should.not.match(/enableAutoPipelining: true/);
+    }
+  });
+});

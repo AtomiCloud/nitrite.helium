@@ -13,6 +13,8 @@ const loadRedis = (config: RootConfig, canSend: () => boolean = () => true): Map
       const ep = parseEndpoint(v.endpoints.get('0'));
       if (ep == null) throw new Error(`kv.${k}.endpoints.0 must be host:port`);
       const { host, port } = ep;
+      if (v.enableAutoPipelining)
+        throw new Error(`kv.${k}.enableAutoPipelining must be false: deferred pipelining defeats write admission`);
 
       const o: RedisOptions = {
         name: k,
@@ -22,7 +24,9 @@ const loadRedis = (config: RootConfig, canSend: () => boolean = () => true): Map
         autoResubscribe: v.autoResubscribe,
         commandTimeout: v.commandTimeout,
         connectTimeout: v.connectTimeout,
-        enableAutoPipelining: v.enableAutoPipelining,
+        // Never auto-pipeline: the driver defers dispatch (and can queue behind an earlier pipeline) after our
+        // write-admission check, so a write could be transmitted after a stop. Each command is sent at once.
+        enableAutoPipelining: false,
         keyPrefix: v.keyPrefix,
         readOnly: v.readOnly,
         // fail fast: no client retries, no offline queue (a dead Redis must never stall a poll loop)

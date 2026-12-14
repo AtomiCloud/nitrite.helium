@@ -1,4 +1,3 @@
-import * as cheerio from 'cheerio';
 import fetchCookie from 'fetch-cookie';
 import moment from 'moment';
 import type { Logger } from 'pino';
@@ -6,31 +5,17 @@ import { stringify } from 'node:querystring';
 import type { SearcherConfig } from '../config/searcher.config.ts';
 import type { From, TrainSchedule } from './interface.ts';
 import { randomIp } from '../util/random_ip.ts';
+import { type MainPageToken, type Parsed, type ProxyToken, parseMainPage, parseTripFormPage, parseTripResponse } from './vendor_parse.ts';
+
+// Vendor shape changes are expected failures: parsing is pure and returns a Parsed value; this is the one
+// place that turns it into the rejection the searcher contract (IScheduleSearcher) already uses.
+const unwrap = <T>(p: Parsed<T>): T => {
+  if (!p.ok) throw p.error;
+  return p.value;
+};
 
 // Optional X-Real-IP header (rotates KTMB's rate-limit bucket when spoofing).
 const realIp = (spoofIp: boolean): Record<string, string> => (spoofIp ? { 'X-Real-IP': randomIp() } : {});
-
-const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-// Pull a hidden <input>'s value by id/name WITHOUT building a full DOM. Much
-// cheaper than cheerio for the handful of tokens we extract from large pages
-// (robust to attribute order and quote style within the tag).
-const inputValue = (html: string, attr: 'id' | 'name', name: string): string | undefined => {
-  const tag = html.match(new RegExp(`<input\\b[^>]*\\b${attr}=["']${escapeRegExp(name)}["'][^>]*>`, 'i'))?.[0];
-  const raw = tag?.match(/\bvalue=["']([^"']*)["']/i)?.[1];
-  return raw == null ? undefined : decodeEntities(raw);
-};
-
-// Attribute values arrive HTML-encoded: KTMB (ASP.NET) writes the base64
-// station tokens' `+` as `&#x2B;`. Sending them back undecoded makes KTMB
-// answer "Error when retrieving station" (the old cheerio path decoded them).
-const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-const decodeEntities = (s: string): string =>
-  s.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (m, e: string) => {
-    if (e[0] !== '#') return NAMED[e.toLowerCase()] ?? m;
-    const code = e[1] === 'x' || e[1] === 'X' ? Number.parseInt(e.slice(2), 16) : Number.parseInt(e.slice(1), 10);
-    return Number.isFinite(code) ? String.fromCodePoint(code) : m;
-  });
 
 // A cookie-jar-bound fetch. Each web polling session gets its own (see
 // SearchCore.newSession) so concurrent streams don't clobber each other's
@@ -73,24 +58,6 @@ const defaultHeaders = {
 const JB_STATION_ID = 'JB SENTRAL';
 const WOODLANDS_STATION_ID = 'WOODLANDS CIQ';
 
-interface MainPageToken {
-  JBToken: string;
-  WoodlandsToken: string;
-  requestVerificationToken: string;
-}
-
-interface ProxyToken {
-  searchData: string;
-  formValidationCode: string;
-}
-
-interface TrainScheduleResp {
-  status: boolean;
-  messages: [];
-  messageCode: string | null;
-  data: string;
-}
-
 class SearchCore {
   #config: SearcherConfig;
   #logger: Logger;
@@ -129,17 +96,7 @@ class SearchCore {
     const resp = await fetcher('https://shuttleonline.ktmb.com.my/Home/Shuttle', init);
     const text = await resp.text();
 
-    const from = inputValue(text, 'id', 'FromStationData');
-    const to = inputValue(text, 'id', 'ToStationData');
-    const token = inputValue(text, 'name', '__RequestVerificationToken');
-
-    if (from == null || to == null || token == null) throw new Error('Unable to find from or to station');
-
-    return {
-      JBToken: from,
-      WoodlandsToken: to,
-      requestVerificationToken: token,
-    };
+    return unwrap(parseMainPage(text));
   }
 
   async proxyKTMBPost(
@@ -152,7 +109,7 @@ class SearchCore {
     spoofIp = false,
     fetcher: Fetcher = f,
   ): Promise<ProxyToken> {
-    const d = moment(date).format('D MMM YYYY');
+    const d = moment.utc(date).format('D MMM YYYY');
 
     const referer = 'https://shuttleonline.ktmb.com.my/Home/Shuttle';
 
@@ -187,14 +144,7 @@ class SearchCore {
     const resp = await fetcher('https://shuttleonline.ktmb.com.my/ShuttleTrip', init);
 
     const t = await resp.text();
-    const searchData = inputValue(t, 'id', 'SearchData');
-    const formValidationCode = inputValue(t, 'id', 'FormValidationCode');
-    if (searchData == null || formValidationCode == null)
-      throw new Error('Unable to find search data or form validation code');
-    return {
-      searchData,
-      formValidationCode,
-    };
+    return unwrap(parseTripFormPage(t));
   }
 
   async getData(
@@ -206,7 +156,7 @@ class SearchCore {
     spoofIp = false,
     fetcher: Fetcher = f,
   ): Promise<TrainSchedule[]> {
-    const DepartDate = moment(date).format('YYYY-MM-DD');
+    const DepartDate = moment.utc(date).format('YYYY-MM-DD');
 
     const referer = 'https://shuttleonline.ktmb.com.my/ShuttleTrip';
 
@@ -231,87 +181,10 @@ class SearchCore {
 
     const r = await fetcher('https://shuttleonline.ktmb.com.my/ShuttleTrip/Trip', init);
 
-    let o: TrainScheduleResp | null = null;
     const text = await r.text();
-
-    try {
-      o = JSON.parse(text);
-    } catch (e) {
-      this.#logger.info({ text }, 'Error parsing response from KTMB');
-      this.#logger.error(e, 'Error parsing response from KTMB');
-      throw e;
-    }
-
-    const obj = o as TrainScheduleResp;
-
-    const $ = cheerio.load(obj.data);
-
-    const headerMappings: {
-      [key: number]: 'train_service' | 'departure_time' | 'arrival_time' | 'available_seats' | 'min_fare';
-    } = {};
-    $('.thead-train th').each((index, element) => {
-      const headerText = $(element).text().trim();
-      switch (headerText) {
-        case 'Train service':
-          headerMappings[index] = 'train_service';
-          break;
-        case 'Departure':
-          headerMappings[index] = 'departure_time';
-          break;
-        case 'Arrival':
-          headerMappings[index] = 'arrival_time';
-          break;
-        case 'Available seats':
-          headerMappings[index] = 'available_seats';
-          break;
-        case 'Min. fare':
-          headerMappings[index] = 'min_fare';
-          break;
-      }
-    });
-
-    const elements = $('.depart-trips tr');
-
-    if (elements.length === 1) return [];
-
-    const trainSchedules: TrainSchedule[] = elements
-      .map((index, element) => {
-        const rowData: Partial<{
-          train_service: string;
-          departure_time: string;
-          arrival_time: string;
-          available_seats: string;
-          min_fare: string;
-        }> = {};
-
-        $(element)
-          .find('td')
-          .each((i, el) => {
-            const key = headerMappings[i];
-            if (key) {
-              rowData[key] = $(el).text().trim();
-            }
-          });
-        if (
-          rowData.min_fare == null ||
-          rowData.available_seats == null ||
-          rowData.arrival_time == null ||
-          rowData.departure_time == null ||
-          rowData.train_service == null
-        )
-          throw new Error('Unable to find min_fare, available_seats, arrival_time, departure_time, train_service');
-
-        return {
-          train_service: rowData.train_service,
-          departure_time: rowData.departure_time,
-          arrival_time: rowData.arrival_time,
-          available_seats: Number.parseInt(rowData.available_seats, 10),
-          min_fare: rowData.min_fare,
-        } satisfies TrainSchedule;
-      })
-      .get();
-
-    return trainSchedules;
+    const parsed = parseTripResponse(text);
+    if (!parsed.ok) this.#logger.error({ reason: parsed.error.reason }, 'Unexpected response shape from KTMB');
+    return unwrap(parsed);
   }
 }
 

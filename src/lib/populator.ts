@@ -1,15 +1,16 @@
 import type { Logger } from 'pino';
 import type { SearcherBuilder } from '../domain/searcher/builder.ts';
-import { addDays, differenceInDays } from 'date-fns';
 import type { RetrieveResult } from './interfaces.ts';
 import type { PopulatorConfig } from '../config/populator.config.ts';
 import { __ } from '../utility.ts';
+import { ZincDate } from '../util/zinc_date.ts';
 
 class Populator {
   constructor(
     private readonly config: PopulatorConfig,
     private readonly logger: Logger,
     private readonly builder: SearcherBuilder,
+    private readonly zincDate: ZincDate = new ZincDate(),
   ) {}
 
   async Retrieve(from: Date, to: Date): Promise<RetrieveResult[]> {
@@ -21,13 +22,13 @@ class Populator {
     const ret: RetrieveResult[] = [];
 
     // Calculate the number of days between the two dates
-    const totalDays = differenceInDays(to, from);
+    const totalDays = this.zincDate.daysBetween(from, to);
 
     this.logger.info({ totalDays }, 'Retrieving schedule for days');
     // Iterate over each day
     for (let i = 0; i <= totalDays; i++) {
       // Create a new date by adding i days to the initial date
-      const currentDate = addDays(from, i);
+      const currentDate = this.zincDate.addDays(from, i);
 
       this.logger.info({ currentDate, progress: `${i}/${totalDays}` }, 'Retrieving schedule for date');
 

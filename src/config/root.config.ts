@@ -1,11 +1,11 @@
-import { ValidateNested } from 'class-validator';
+import { IsDefined, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 import { AppConfig } from './app.config';
 import { OtelConfig } from './otel.config';
 import { KeyValueConfig } from './kv.config';
 import { AuthConfig } from './auth.config';
+import { ErrorPortalConfig } from './error_portal.config';
 import { ZincConfig } from './zinc.config';
-import type { ErrorConfig } from './error.config';
 
 export class RootConfig {
   @ValidateNested()
@@ -16,9 +16,10 @@ export class RootConfig {
   @Type(() => AuthConfig)
   auth!: AuthConfig;
 
+  @IsDefined()
   @ValidateNested()
-  @Type(() => AuthConfig)
-  error!: ErrorConfig;
+  @Type(() => ErrorPortalConfig)
+  errorPortal!: ErrorPortalConfig;
 
   @ValidateNested()
   @Type(() => OtelConfig)

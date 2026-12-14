@@ -3,6 +3,7 @@ import type Redis from 'ioredis';
 import type { SearcherBuilder } from '../domain/searcher/builder.ts';
 import type { ZincDate } from '../util/zinc_date.ts';
 import type { Lifecycle } from '../system/lifecycle.ts';
+import { toTiming } from './poller.ts';
 import type { WatcherConfig } from '../config/watcher.config.ts';
 
 class Watcher {
@@ -31,8 +32,7 @@ class Watcher {
 
         // run the searcher
         const sch = await a.Search(f, d);
-        const timing: Record<string, number> = {};
-        for (const s of sch) timing[s.departure_time] = s.available_seats;
+        const timing = toTiming(sch);
         const key = `ktmb:schedule:${f}:${od}`;
         const _ = await this.redis.publish(key, JSON.stringify(timing));
         await this.lifecycle.sleep(this.config.delay * 1000);

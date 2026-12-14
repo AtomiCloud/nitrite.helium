@@ -1,10 +1,6 @@
-import type { Api } from './zinc/Api.ts';
-import type { Utility } from '../utility.ts';
-import { Err, Ok, Res, type Result } from './core/result.ts';
-import type { LatestScheduleRes, SchedulePrincipalRes } from './zinc/data-contracts.ts';
-import type { ProblemDetails } from '../errors/problem_details.ts';
+import { Ok, Res, type Result } from './core/result.ts';
+import type { DependencyError, SchedulePort, StoredSchedule } from './ports.ts';
 import type { ZincDate } from '../util/zinc_date.ts';
-import { addMonths, endOfMonth, startOfDay } from 'date-fns';
 
 // What the schedule updater should walk, and what is already open.
 interface CheckResult {
@@ -20,39 +16,28 @@ interface CheckResult {
 // some direction. Rows written for not-yet-released dates exclude everything.
 // With no timing data at all we cannot tell, so treat the row as open: never
 // re-announce stored dates as fresh releases because timings were missing.
-const hasTrains = (s: SchedulePrincipalRes, jTimings: string[], wTimings: string[]): boolean =>
+const hasTrains = (s: StoredSchedule, jTimings: string[], wTimings: string[]): boolean =>
   (jTimings.length === 0 && wTimings.length === 0) ||
-  (s.jToWExcluded?.length ?? 0) < jTimings.length ||
-  (s.wToJExcluded?.length ?? 0) < wTimings.length;
+  s.jToWExcluded.length < jTimings.length ||
+  s.wToJExcluded.length < wTimings.length;
 
 class Checker {
   constructor(
-    private readonly zinc: Api,
-    private readonly utility: Utility,
+    private readonly schedules: SchedulePort,
     private readonly zincDate: ZincDate,
   ) {}
 
-  Check(jTimings: string[], wTimings: string[]): Result<CheckResult, ProblemDetails> {
+  Check(jTimings: string[], wTimings: string[]): Result<CheckResult, DependencyError> {
     return Res.async(async () => {
-      const today = startOfDay(new Date());
-      const to = endOfMonth(addMonths(today, 5));
+      const today = this.zincDate.today();
+      const to = this.zincDate.endOfMonthAfter(today, 5);
 
-      const latest: Result<LatestScheduleRes, ProblemDetails> = await this.utility
-        .toResult(() => this.zinc.vScheduleLatestDetail('1.0'), 'Error occurred when getting error info')
-        .match({
-          ok: v => Ok(v),
-          err: e => (e.status === 404 ? Ok({ date: this.zincDate.to(today) } satisfies LatestScheduleRes) : Err(e)),
-        });
+      return this.schedules.Latest().andThen(async latest => {
+        const latestDate = latest == null ? today : this.zincDate.from(latest);
+        if (latest == null || latestDate < today)
+          return Ok<CheckResult, DependencyError>({ from: today, to, open: new Set<string>() });
 
-      return latest.andThen(async l => {
-        const latestDate = this.zincDate.from(l.date!);
-        if (latestDate < today) return Ok({ from: today, to, open: new Set<string>() } satisfies CheckResult);
-
-        const range = this.utility.toResult(
-          () => this.zinc.vScheduleRangeDetail(this.zincDate.to(today), l.date!, '1.0'),
-          'Failed to get stored schedules',
-        );
-        return range.map(rows => {
+        return this.schedules.Range(this.zincDate.to(today), latest).map(rows => {
           const open = new Set(
             rows.filter(r => r.date != null && hasTrains(r, jTimings, wTimings)).map(r => r.date as string),
           );

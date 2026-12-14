@@ -20,6 +20,7 @@ import { applyAuthEnv } from './config/auth/logto.config.ts';
 import type { Auth } from './lib/interfaces.ts';
 import { DetailFactory } from './errors/error_utility.ts';
 import { Utility } from './utility.ts';
+import { ZincAdapter } from './lib/zinc_adapter.ts';
 import { Checker } from './lib/checker.ts';
 import { Updater } from './lib/updater.ts';
 import { Populator } from './lib/populator.ts';
@@ -53,7 +54,7 @@ const zincDate = new ZincDate();
 const searchCore = new SearchCore(cfg.app.searcher, logger);
 const mobileSearchCore = new MobileSearchCore(cfg.app.searcher, logger);
 const searchBuilder = new SearcherBuilder(searchCore, mobileSearchCore);
-const detailFactory = new DetailFactory(cfg.error, cfg.app);
+const detailFactory = new DetailFactory(cfg.errorPortal, cfg.app);
 const utility = new Utility(detailFactory);
 
 const watcher = new Watcher(cfg.app.watcher, logger, kv.get('live')!, searchBuilder, zincDate, lifecycle);
@@ -61,19 +62,19 @@ const poller = new Poller(logger, kv.get('live')!, zincDate, lifecycle);
 const streamer = new Streamer(logger, searchBuilder, poller, zincDate);
 const authenticator = new Authenticator(logger, mobileSearchCore);
 const getter = new Get(searchBuilder);
-const zinc = loadZinc(cfg.zinc, auth);
-const checker = new Checker(zinc, utility, zincDate);
-const populator = new Populator(cfg.app.populator, logger, searchBuilder);
+const zinc = new ZincAdapter(loadZinc(cfg.zinc, auth), utility);
+const checker = new Checker(zinc, zincDate);
+const populator = new Populator(cfg.app.populator, logger, searchBuilder, zincDate);
 const releaseBoost = new ReleaseBoost(
   kv.get('live')!,
   logger,
   cfg.app.populator.boostHours,
   cfg.app.populator.releases ?? [],
 );
-const updater = new Updater(zinc, utility, zincDate, checker, logger, populator, releaseBoost);
+const updater = new Updater(zinc, zincDate, checker, logger, populator, releaseBoost);
 
-const refunder = new Refunder(logger, zinc, utility);
-const reverter = new Reverter(logger, zinc, utility);
+const refunder = new Refunder(logger, zinc);
+const reverter = new Reverter(logger, zinc);
 
 const cli = new Cli(logger, cfg, zincDate, watcher, getter, updater, refunder, reverter, streamer, authenticator, lifecycle);
 

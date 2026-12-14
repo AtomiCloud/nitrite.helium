@@ -49,7 +49,7 @@ lifecycle.install();
 // Start DI. Validate the FINAL Logto binding first (it throws on a bad binding), so a failed start never
 // opens a Redis connection or publishes readiness.
 const auth: Auth = new LogtoAuth(applyAuthEnv(cfg.auth.logto));
-const kv = loadRedis(cfg);
+const kv = loadRedis(cfg, () => !lifecycle.stopping);
 for (const [name, client] of kv) lifecycle.onClose(`redis:${name}`, () => client.close());
 const zincDate = new ZincDate();
 const searchCore = new SearchCore(cfg.app.searcher, logger);

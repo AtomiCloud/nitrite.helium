@@ -187,3 +187,49 @@ describe('Updater effect gating and fallback boost', () => {
     o.ok.should.be.false();
   });
 });
+
+describe('Updater keeps a date eligible until its boost is acknowledged (R5-02)', () => {
+  test('a failed boost write does not commit the newly released dates; the next run boosts and commits them', async () => {
+    // Arrange: run 1 boost throws; Zinc stores whatever is written; the checker reads stored dates as open
+    const stored = new Set<string>();
+    const writes: string[][] = [];
+    const port: SchedulePort = {
+      Timings: () => Ok(['05:00:00', '07:00:00']),
+      Latest: () => Ok(stored.size ? [...stored].at(-1) : undefined),
+      Range: () => Ok([...stored].map(d => ({ date: d, jToWExcluded: [], wToJExcluded: [] }))),
+      BulkUpdate: rows => {
+        writes.push(rows.map(r => r.date));
+        for (const r of rows) stored.add(r.date);
+        return Ok(undefined);
+      },
+    };
+    let boostFails = true;
+    const boosted: string[][] = [];
+    const u = new Updater(
+      port,
+      z,
+      new Checker(port, z),
+      log,
+      { Retrieve: async () => ({ rows: [row(1)] }) } as unknown as Populator,
+      {
+        Add: async (r: string[]) => {
+          if (boostFails) throw new Error('redis down');
+          boosted.push(r);
+          return true;
+        },
+      } as unknown as ReleaseBoost,
+    );
+
+    // Act
+    const run1 = await u.Update();
+    boostFails = false;
+    const run2 = await u.Update();
+
+    // Assert
+    run1.ok.should.be.false();
+    writes.should.eql([['01-01-2027']]); // run 1 committed nothing for the unboosted date; only run 2 wrote it
+    stored.has('01-01-2027').should.be.true(); // committed by run 2
+    boosted.should.eql([['01-01-2027']]); // boosted by run 2
+    run2.ok.should.be.true();
+  });
+});

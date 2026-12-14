@@ -60,7 +60,9 @@ class Poller {
           this.logger.info({ label, key, timing }, 'Polled schedule (dry-run)');
         } else {
           try {
-            await this.redis.publish(key, JSON.stringify(timing));
+            const sent = await this.redis.publish(key, JSON.stringify(timing));
+            // not sent: a stop was pending when the command was about to start (after the connection wait)
+            if (sent === null) break;
           } catch (e) {
             this.logger.warn({ err: e, label, key }, 'Failed to publish schedule to redis');
           }

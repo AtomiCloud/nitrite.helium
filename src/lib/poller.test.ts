@@ -64,3 +64,19 @@ describe('Poller stop between the awaits', () => {
     r.polls.should.equal(0);
   });
 });
+
+describe('Poller transport-point admission', () => {
+  test('a publish the KV refuses to send (stop pending at the transport command) ends the stream without counting a failure', async () => {
+    // Arrange
+    const redis = { publish: async () => null } as unknown as KeyValue;
+    const lc = new Lifecycle({ exit: () => {}, log: () => {} });
+    const poller = new Poller(pino({ enabled: false }), redis, new ZincDate(), lc);
+    const searcher = { Search: async () => ({ ok: true as const, value: [] }) };
+
+    // Act
+    const r = await poller.Poll(searcher, 'l', PlainDate.of(2027, 1, 1)!, 'JToW', Date.now(), 60_000, 0);
+
+    // Assert
+    r.fails.should.equal(0);
+  });
+});

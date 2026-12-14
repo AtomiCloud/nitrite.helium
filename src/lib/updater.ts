@@ -68,10 +68,13 @@ class Updater {
     if (boosted === 'skipped' || stopped()) return problem != null ? failed(problem) : interrupted;
 
     // Nothing new on KTMB (the usual 10-minute run): nothing to store. A usable prefix of a failed walk is stored.
-    if (retrieved.length > 0) {
+    // If the boost write failed, the newly released dates are NOT committed: the checker would read a committed date
+    // as already open and never boost it. Left unstored, the next run re-discovers and re-boosts them (eligible until acked).
+    const rows = boosted === 'failed' ? retrieved.filter(r => !released.includes(this.zincDate.to(r.date))) : retrieved;
+    if (rows.length > 0) {
       const stored = await this.schedules
         .BulkUpdate(
-          retrieved.map(r => ({
+          rows.map(r => ({
             date: this.zincDate.to(r.date),
             jToWExcluded: j[1].filter(t => !r.jToW.includes(t)),
             wToJExcluded: w[1].filter(t => !r.wToJ.includes(t)),

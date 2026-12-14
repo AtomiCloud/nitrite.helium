@@ -99,3 +99,19 @@ describe('Watcher stop between the awaits', () => {
     (o.ok && o.interrupted === true).should.be.true();
   });
 });
+
+describe('Watcher transport-point admission', () => {
+  test('a publish refused at the transport command (stop pending) yields an interrupted run, not a failure', async () => {
+    // Arrange
+    const w = build(
+      async () => ({ ok: true, value: [] }),
+      async () => null as unknown as number,
+    );
+
+    // Act
+    const o = await w.Watch(day, Date.now(), 60, 'JToW');
+
+    // Assert
+    (o.ok && o.interrupted === true).should.be.true();
+  });
+});

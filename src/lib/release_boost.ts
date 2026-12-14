@@ -100,7 +100,13 @@ class ReleaseBoost {
 
     const exps = Object.values(dates);
     if (exps.length === 0) return true;
-    await this.redis.set(this.key, JSON.stringify({ dates }), 'EX', Math.max(1, Math.max(...exps) - nowSec));
+    const wrote = await this.redis.set(
+      this.key,
+      JSON.stringify({ dates }),
+      'EX',
+      Math.max(1, Math.max(...exps) - nowSec),
+    );
+    if (wrote === null) return false; // stop pending at the transport command
     this.logger.info(
       {
         detected,

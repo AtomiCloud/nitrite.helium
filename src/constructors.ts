@@ -7,7 +7,7 @@ import type { ZincConfig } from './config/zinc.config.ts';
 import { parseEndpoint } from './config/kv.config.ts';
 import { LazyKv } from './lib/kv.ts';
 
-const loadRedis = (config: RootConfig): Map<string, LazyKv> => {
+const loadRedis = (config: RootConfig, canSend: () => boolean = () => true): Map<string, LazyKv> => {
   return new Map(
     [...config.kv.entries()].map(([k, v]) => {
       const ep = parseEndpoint(v.endpoints.get('0'));
@@ -36,7 +36,7 @@ const loadRedis = (config: RootConfig): Map<string, LazyKv> => {
 
       if (v.tls) o.tls = {};
 
-      return [k, new LazyKv(new Redis(o))];
+      return [k, new LazyKv(new Redis(o), canSend)];
     }),
   );
 };

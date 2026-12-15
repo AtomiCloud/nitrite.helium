@@ -26,7 +26,11 @@ export class LogtoConfig {
   timeoutSeconds?: number;
 }
 
-// Overlay shared NITRITE_AUTH__* env (same names as tin).
+// Overlay the M2M env. ONE canonical spelling, matching what the chart's folder-scoped ExternalSecret writes (and so what
+// `envFrom: helium` gives pollee Jobs started by tin): HELIUM_NITRITE_AUTH__<KEY>. The unprefixed NITRITE_AUTH__<KEY>
+// (explicit secretKeyRef env of the scheduler/refunder/reverter CronJobs, local dev) is accepted as a fallback; the
+// prefixed name wins when both are set.
+const ENV_PREFIXES = ['HELIUM_NITRITE_AUTH__', 'NITRITE_AUTH__'] as const;
 // Optional-field rule: an unset string override (or an empty one, e.g. an optional Secret key that is blank)
 // means "not supplied" and the configured value stays. TIMEOUT_SECONDS is different: if the variable is
 // present at all it must be a valid number, so even an explicit empty value is an error, never a silent fallback.
@@ -34,14 +38,15 @@ export const MAX_TIMEOUT_S = 300;
 const validTimeout = (t: number): boolean => Number.isFinite(t) && t > 0 && t <= MAX_TIMEOUT_S;
 
 export const applyAuthEnv = (c: LogtoConfig, env: Record<string, string | undefined> = process.env): LogtoConfig => {
-  const v = (k: string) => env[`NITRITE_AUTH__${k}`] || undefined;
+  const v = (k: string) => ENV_PREFIXES.map(p => env[`${p}${k}`]).find(x => x) || undefined;
   const out = { ...c };
   out.tokenEndpoint = v('TOKEN_ENDPOINT') ?? c.tokenEndpoint;
   out.clientId = v('CLIENT_ID') ?? c.clientId;
   out.clientSecret = v('CLIENT_SECRET') ?? c.clientSecret;
   out.resource = v('RESOURCE') ?? c.resource;
   out.scopes = v('SCOPES') ?? c.scopes;
-  const raw = env.NITRITE_AUTH__TIMEOUT_SECONDS;
+  // presence (even empty) of either spelling counts as supplied; the prefixed one wins
+  const raw = env.HELIUM_NITRITE_AUTH__TIMEOUT_SECONDS ?? env.NITRITE_AUTH__TIMEOUT_SECONDS;
   if (raw !== undefined) {
     // explicitly supplied: a malformed value is an error, never a silent fallback
     const t = /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : Number.NaN;

@@ -481,3 +481,40 @@ describe('optional-field behaviour is defined and malformed supplied values are 
     ok2.should.equal('t');
   });
 });
+
+describe('env spelling alignment with the chart (G10)', () => {
+  test('HELIUM_-prefixed names (what envFrom: helium provides to pollee Jobs) are read', () => {
+    // Arrange
+    const env = {
+      HELIUM_NITRITE_AUTH__TOKEN_ENDPOINT: 'https://logto.example.com/oidc/token',
+      HELIUM_NITRITE_AUTH__CLIENT_ID: 'pid',
+      HELIUM_NITRITE_AUTH__CLIENT_SECRET: 'psecret',
+      HELIUM_NITRITE_AUTH__RESOURCE: 'https://api.example.com',
+      HELIUM_NITRITE_AUTH__SCOPES: 'tin',
+      HELIUM_NITRITE_AUTH__TIMEOUT_SECONDS: '15',
+    };
+
+    // Act
+    const out = applyAuthEnv({ ...cfg, clientId: '', clientSecret: '' }, env);
+
+    // Assert
+    out.clientId.should.equal('pid');
+    out.clientSecret.should.equal('psecret');
+    out.tokenEndpoint.should.equal('https://logto.example.com/oidc/token');
+    out.resource.should.equal('https://api.example.com');
+    out.timeoutSeconds!.should.equal(15);
+  });
+
+  test('the prefixed spelling wins over the unprefixed fallback; a bad prefixed timeout is still an error', () => {
+    // Arrange
+    const both = { HELIUM_NITRITE_AUTH__CLIENT_ID: 'a', NITRITE_AUTH__CLIENT_ID: 'b', NITRITE_AUTH__SCOPES: 'x' };
+
+    // Act
+    const out = applyAuthEnv(cfg, both);
+
+    // Assert
+    out.clientId.should.equal('a');
+    out.scopes!.should.equal('x'); // fallback still honoured
+    (() => applyAuthEnv(cfg, { HELIUM_NITRITE_AUTH__TIMEOUT_SECONDS: 'abc' })).should.throw(/TIMEOUT_SECONDS/);
+  });
+});

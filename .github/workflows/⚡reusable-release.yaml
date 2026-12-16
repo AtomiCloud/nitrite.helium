@@ -1,0 +1,51 @@
+name: ⚡ Reusable Release
+
+on:
+  workflow_call:
+    inputs:
+      atomi_platform:
+        required: true
+        type: string
+      atomi_service:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Semantic Release
+    permissions:
+      contents: write
+      actions: write
+    runs-on: ubuntu-24.04
+    steps:
+      # Setup: full history and tags; the checkout keeps the workflow GITHUB_TOKEN for the release push
+      - uses: AtomiCloud/actions.setup-nix@v4
+        with:
+          namespacelabs: 'false'
+      - uses: AtomiCloud/actions.cache-npm@v2
+        with:
+          namespacelabs: 'false'
+
+      - name: Note existing release tags
+        run: git tag --list 'v*' | sort > "${RUNNER_TEMP}/tags-before.txt"
+      - name: Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: nix develop .#releaser -c scripts/ci/release.sh
+      # A tag pushed with GITHUB_TOKEN starts no workflow, so start CD for each new tag explicitly.
+      - name: Start CD for the new release tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --quiet origin
+          git tag --list 'v*' | sort > "${RUNNER_TEMP}/tags-after.txt"
+          comm -13 "${RUNNER_TEMP}/tags-before.txt" "${RUNNER_TEMP}/tags-after.txt" | while read -r tag; do
+            [ -n "${tag}" ] || continue
+            echo "🚀 Starting CD for ${tag}"
+            gh workflow run cd.yaml --ref "${tag}"
+          done

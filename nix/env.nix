@@ -14,6 +14,7 @@ with packages;
 
   infra = [
     atomiutils
+    infrautils # helm (+ yq) for scripts/ci/helm.sh and publish-helm.sh
   ];
 
   main = [

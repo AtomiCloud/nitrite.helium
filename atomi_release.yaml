@@ -33,10 +33,6 @@ plugins:
       assets:
         - Changelog.md
         - docs/developer/CommitConventions.md
-  - module: '@semantic-release/exec'
-    version: 6.0.3
-    config:
-      prepareCmd: scripts/ci/publish.sh ${nextRelease.version}
   - module: '@semantic-release/github'
     version: 10.3.5
 

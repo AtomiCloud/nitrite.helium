@@ -1,0 +1,48 @@
+name: ⚡ Reusable Helm
+
+on:
+  workflow_call:
+    inputs:
+      atomi_platform:
+        required: true
+        type: string
+      atomi_service:
+        required: true
+        type: string
+      version:
+        description: 'Release tag (v1.2.3). Empty: lint and template only. Set: also push the chart to ghcr OCI.'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  helm:
+    name: Helm
+    permissions:
+      contents: read
+      packages: write # only used when `version` is set (OCI push)
+    runs-on: ubuntu-24.04
+    steps:
+      # Setup
+      - uses: AtomiCloud/actions.setup-nix@v4
+        with:
+          namespacelabs: 'false'
+          fetch-depth: '1'
+
+      # Action
+      - name: Lint and template the deploy chart
+        run: nix develop .#ci -c ./scripts/ci/helm.sh
+      - name: Publish the deploy chart to ghcr OCI
+        if: inputs.version != ''
+        run: nix develop .#ci -c ./scripts/ci/publish-helm.sh "${CHART_TAG#v}"
+        env:
+          CHART_TAG: ${{ inputs.version }}
+          DOMAIN: ghcr.io
+          DOCKER_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          DOCKER_USER: ${{ github.actor }}
+          GITHUB_REPO_REF: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_BRANCH: ${{ github.ref_name }}

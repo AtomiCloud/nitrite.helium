@@ -42,10 +42,20 @@ jobs:
       packages: write
     runs-on: ubuntu-24.04
     steps:
-      # Setup (checkout + buildx + QEMU for the multi-arch build + GITHUB_REF_SLUG)
-      - uses: AtomiCloud/actions.setup-docker@v2
+      # Setup, inlined from AtomiCloud/actions.setup-docker@v2 (native mode), with the
+      # buildkit + binfmt images from mirror.gcr.io: Docker Hub throttles anonymous
+      # pulls from GitHub-hosted runners (429 / 401), which failed CI.
+      - uses: actions/checkout@v6
+      - uses: docker/setup-buildx-action@v4
         with:
-          namespacelabs: 'false'
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+      - uses: docker/setup-qemu-action@v4
+        with:
+          image: mirror.gcr.io/tonistiigi/binfmt:latest
+      # GITHUB_*_SLUG variables (as the shared action did)
+      - uses: rlespinasse/github-slug-action@v5.x
+        with:
+          short-length: 7
 
       # Action: every input goes through env, never interpolated into the script
       - name: Build and Push Docker

@@ -21,9 +21,6 @@ securityContext: &securityContext
 
 fullnameOverride: 'helium-pollee'
 
-zinc:
-  enable: false
-
 scheduler:
   enabled: true
   image:

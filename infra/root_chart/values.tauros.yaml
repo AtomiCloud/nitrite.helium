@@ -3,54 +3,6 @@ serviceTree:
   # -- LPSM cluster slot: the physical cluster mark, not the landscape (see values.lapras.yaml)
   cluster: &cluster k3d
 
-zinc:
-  enable: true
-  serviceTree:
-    landscape: *landscape
-
-  api:
-    enabled: true
-    replicaCount: 1
-    configMountPath: /app/Config
-    fullnameOverride: 'zinc-api'
-
-    service:
-      type: ClusterIP
-      port: 80
-      containerPort: 9001
-    serviceTree:
-      landscape: *landscape
-    ingress:
-      enabled: true
-      className: traefik
-      hosts:
-        - host: api.zinc.nitrite.tauros.lvh.me
-          paths:
-            - path: /
-              pathType: ImplementationSpecific
-      tls: []
-  migration:
-    enabled: true
-    image:
-      repository: ghcr.io/atomicloud/nitrite.zinc/migrate-arm
-
-  maincache:
-    enable: true
-    fullnameOverride: 'zinc-maincache'
-    resources:
-      requests:
-        memory: '128Mi'
-        cpu: '100m'
-      limits:
-        memory: '512Mi'
-        cpu: '250m'
-  maindb:
-    enable: true
-    fullnameOverride: 'zinc-maindb'
-  mainstorage:
-    enable: true
-    fullnameOverride: 'zinc-mainstorage'
-
 scheduler:
   enabled: true
   serviceTree:

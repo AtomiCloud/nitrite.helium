@@ -37,15 +37,6 @@ logtoAuth: &logtoAuth
     SCOPES: HELIUM_NITRITE_AUTH__SCOPES
     TIMEOUT_SECONDS: HELIUM_NITRITE_AUTH__TIMEOUT_SECONDS
 
-zinc:
-  api:
-    configMountPath: /app/Config
-    image:
-      repository: ghcr.io/atomicloud/nitrite.zinc/api
-
-  migration:
-    enabled: false
-
 scheduler:
   # -- Explicit flag read by Chart.yaml `condition: scheduler.enabled`. Read-only against zinc and KTMB schedule pages.
   enabled: true

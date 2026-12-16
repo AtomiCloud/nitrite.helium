@@ -1,0 +1,48 @@
+# Local dev ONLY: values for zinc's own chart, installed separately from helium (the deploy chart no longer
+# depends on zinc):  helm upgrade --install zinc oci://ghcr.io/atomicloud/nitrite.zinc/root-chart -f infra/local/zinc.tauros.values.yaml
+serviceTree:
+  landscape: tauros
+
+api:
+  enabled: true
+  replicaCount: 1
+  configMountPath: /app/Config
+  fullnameOverride: 'zinc-api'
+
+  service:
+    type: ClusterIP
+    port: 80
+    containerPort: 9001
+  serviceTree:
+    landscape: tauros
+  ingress:
+    enabled: true
+    className: traefik
+    hosts:
+      - host: api.zinc.nitrite.tauros.lvh.me
+        paths:
+          - path: /
+            pathType: ImplementationSpecific
+    tls: []
+migration:
+  enabled: true
+  image:
+    repository: ghcr.io/atomicloud/nitrite.zinc/migrate-arm
+
+maincache:
+  enable: true
+  fullnameOverride: 'zinc-maincache'
+  resources:
+    requests:
+      memory: '128Mi'
+      cpu: '100m'
+    limits:
+      memory: '512Mi'
+      cpu: '250m'
+maindb:
+  enable: true
+  fullnameOverride: 'zinc-maindb'
+mainstorage:
+  enable: true
+  fullnameOverride: 'zinc-mainstorage'
+

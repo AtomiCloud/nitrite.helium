@@ -1,7 +1,4 @@
 dependencies:
-- name: root-chart
-  repository: oci://ghcr.io/atomicloud/nitrite.zinc
-  version: 1.26.0
 - name: bun-cron-chart
   repository: file://../cron_chart
   version: 0.1.0
@@ -11,5 +8,5 @@ dependencies:
 - name: bun-cron-chart
   repository: file://../cron_chart
   version: 0.1.0
-digest: sha256:856f3f7d6b4a0b21d9cd6e677e129a7595e7faad9557498a2ecd3e1b4e243480
-generated: "2025-08-03T23:24:38.462371+08:00"
+digest: sha256:51e7fb7f8663f3e20b06539ed787b23c6a4ff26a8d5de410d0afb586523eb82b
+generated: "2026-12-15T20:28:43.807220389Z"

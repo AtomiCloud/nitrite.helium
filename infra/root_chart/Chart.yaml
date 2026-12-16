@@ -9,13 +9,10 @@ appVersion: '1.16.0'
 # Enable flags are EXPLICIT: every job dependency below is gated by a `<alias>.enabled` flag that
 # values.yaml defines (scheduler on; refunder and reverter, which mutate bookings, off). Helm
 # treats an absent condition path as enabled, so a missing flag would silently render the job.
+# zinc is deliberately NOT a dependency: its chart was never published and the deploy chart must build with
+# no unpublished deps. Local dev installs zinc from its own chart with infra/local/zinc.<landscape>.values.yaml.
 # Landscape overlays opt a mutating job in with `<alias>.enabled: true`; local landscapes never do.
 dependencies:
-  - name: root-chart
-    version: 1.26.0
-    condition: zinc.enable
-    alias: zinc
-    repository: oci://ghcr.io/atomicloud/nitrite.zinc
   - name: bun-cron-chart
     version: 0.1.0
     repository: file://../cron_chart

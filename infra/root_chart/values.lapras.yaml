@@ -10,58 +10,6 @@ serviceTree:
 # with folder-prefixed keys (see docs/contributor/auth/overview.mdx "Local fixture secrets").
 secrets:
   enabled: false
-zinc:
-  enable: true
-  serviceTree:
-    landscape: *landscape
-  bromine:
-    enable: true
-  api:
-    enabled: true
-    replicaCount: 1
-    configMountPath: /app/Config
-    fullnameOverride: 'zinc-api'
-    appSettings:
-      Database:
-        MAIN:
-          AutoMigrate: true
-    service:
-      type: ClusterIP
-      port: 80
-      containerPort: 9001
-    serviceTree:
-      landscape: *landscape
-    ingress:
-      enabled: true
-      className: traefik
-      hosts:
-        - host: api.zinc.nitrite.lapras.lvh.me
-          paths:
-            - path: /
-              pathType: ImplementationSpecific
-      tls: []
-  migration:
-    enabled: false
-  streamcache:
-    enable: true
-    fullnameOverride: 'zinc-streamcache'
-  maincache:
-    enable: true
-    fullnameOverride: 'zinc-maincache'
-    resources:
-      requests:
-        memory: '128Mi'
-        cpu: '100m'
-      limits:
-        memory: '512Mi'
-        cpu: '250m'
-  maindb:
-    enable: true
-    fullnameOverride: 'zinc-maindb'
-  mainstorage:
-    enable: true
-    fullnameOverride: 'zinc-mainstorage'
-
 scheduler:
   # read-only against zinc and KTMB schedule pages; renders locally
   enabled: true

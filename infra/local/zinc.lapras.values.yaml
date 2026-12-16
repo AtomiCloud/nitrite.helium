@@ -49,4 +49,3 @@ maindb:
 mainstorage:
   enable: true
   fullnameOverride: 'zinc-mainstorage'
-

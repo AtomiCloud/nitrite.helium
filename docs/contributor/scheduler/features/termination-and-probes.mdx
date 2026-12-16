@@ -12,12 +12,12 @@ surfaces:
 
 `infra/cron_chart` follows the smooth-deploy set in diene-corpus `concepts/cache-and-drain.md` section 2, adapted to a run-to-completion workload.
 
-| Setting                         | Value | CronJob meaning                                                                     |
-| ------------------------------- | ----- | ----------------------------------------------------------------------------------- |
-| `terminationGracePeriodSeconds` | 18    | The pod has 18 seconds after SIGTERM to finish its batch and close Redis/telemetry. |
-| `preStopSleepSeconds`           | 3     | `preStop: sleep 3` before SIGTERM.                                                  |
+| Setting                         | Value | CronJob meaning                                                                                            |
+| ------------------------------- | ----- | ---------------------------------------------------------------------------------------------------------- |
+| `terminationGracePeriodSeconds` | 18    | The pod has 18 seconds after SIGTERM to finish its batch and close Redis/telemetry.                        |
+| `preStopSleepSeconds`           | 3     | `preStop: sleep 3` before SIGTERM.                                                                         |
 | `readinessProbe`                | exec  | `test -f <readyFile>`: the app writes it after the merged config validated, removes it when a stop begins. |
-| `livenessProbe`                 | exec  | `test -r /proc/1/status`: a cheap process-table check.                              |
+| `livenessProbe`                 | exec  | `test -r /proc/1/status`: a cheap process-table check.                                                     |
 
 ## Why the probes look like this
 

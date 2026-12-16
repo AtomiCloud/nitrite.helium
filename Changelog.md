@@ -1,3 +1,44 @@
+## [1.22.0](https://github.com/AtomiCloud/nitrite.helium/compare/v1.21.1...v1.22.0) (2026-12-16)
+
+
+### 📜 Documentation 📜
+
+* add contributor MDX tree and generated commit conventions ([2387490](https://github.com/AtomiCloud/nitrite.helium/commit/2387490933cf837ba29afd5aa350ad77aa973b91))
+* prettier ([a5124e1](https://github.com/AtomiCloud/nitrite.helium/commit/a5124e156cb4a378fec99d4cecbcd6b43b44682d))
+
+
+### ✨ Features ✨
+
+* **auth:** default scope tin ([1ca6259](https://github.com/AtomiCloud/nitrite.helium/commit/1ca6259daab6b5dcb919e11d1917a7373d3e1a10))
+* **auth:** replace Descope with Logto OAuth2 client_credentials ([18fbd44](https://github.com/AtomiCloud/nitrite.helium/commit/18fbd44df7969ed7f8af539e89a0178fc343c20b))
+* **auth:** wire SNATCHERSEAL_AUTH__* via secret refs in cron chart + live check script ([4b29f0d](https://github.com/AtomiCloud/nitrite.helium/commit/4b29f0d2c10d6a9e5045b8173e3111a511c64c79))
+
+
+### 🐛 Bug Fixes 🐛
+
+* **deploy:** drop unpublished zinc chart dependency, align M2M env spelling with chart (G1, G10) ([d0e622c](https://github.com/AtomiCloud/nitrite.helium/commit/d0e622ce5a4173479103fdb5b724e39756310afe))
+* **errors:** errorPortal.url config + TypeURI builder, Zinc adapter ports, typed vendor parsing, PlainDate UTC dates ([abcafec](https://github.com/AtomiCloud/nitrite.helium/commit/abcafecb0ac041b65f21af33b18f1634af283ecc))
+* **round6:** KV recovery and transport-point admission, full cross-product proxy fence, boost-failure keeps dates eligible ([57117b1](https://github.com/AtomiCloud/nitrite.helium/commit/57117b1dde3d8ce59a99086983fe3442478ff744))
+* **cli:** log only scalar app metadata ([4fb7dc4](https://github.com/AtomiCloud/nitrite.helium/commit/4fb7dc414bba714e74e88c5e3f3258f46553b047))
+* **round5:** machine refund routes, boost-before-bulk ordering, publish/boost write admission, lazy KV, proxies in effect destinations ([f56a7f2](https://github.com/AtomiCloud/nitrite.helium/commit/f56a7f2908a5125ff148d67afd15d6a65eac89c9))
+* **round7:** no auto-pipelining for effectful KV, driver-owned reconnect with bounded restart, web origin in fixture admission ([d3955da](https://github.com/AtomiCloud/nitrite.helium/commit/d3955da091396e4ca999932d812a24da126e2f4e))
+* **shutdown:** own SIGTERM in entry point with bounded drain; split key-value client from cache; drop composite otel service name ([839af61](https://github.com/AtomiCloud/nitrite.helium/commit/839af6184e44f8237a2f4ddc5dbb67c42caa6d78))
+* **round4:** per-effect stop gating, fallback boost, ready after init, effective destinations, strict auth optionals, PlainDate low-year arithmetic ([40c7b17](https://github.com/AtomiCloud/nitrite.helium/commit/40c7b17f3432ee91902d78127dc855a0b9ce1e21))
+* **round3:** PlainDate, effect-boundary stop + single shutdown deadline + readiness marker, job outcomes, fixture-only effects, canonical portal origin, strict auth config/reply, tauros overlay ([776d18b](https://github.com/AtomiCloud/nitrite.helium/commit/776d18b50863f6d4a885de711d4b4821314704e7))
+* **chart:** quote secret refs ([3781fa5](https://github.com/AtomiCloud/nitrite.helium/commit/3781fa5ac243065433d98fe011a1f6133ace775b))
+* **auth:** redact config debug dump; allowlist OAuth error; sanitize body-read errors; expiry from request start ([30cbf4e](https://github.com/AtomiCloud/nitrite.helium/commit/30cbf4e6e73232b94d04a8eb51b2d68782c957a2))
+* **auth:** require Zinc audience, extract token cache, AAA/should tests ([a4b1a82](https://github.com/AtomiCloud/nitrite.helium/commit/a4b1a823deb990d1d70581903da425a2215f7182))
+* **zinc:** revert via the machine route (nitrite.zinc[#13](https://github.com/AtomiCloud/nitrite.helium/issues/13)) ([318faa5](https://github.com/AtomiCloud/nitrite.helium/commit/318faa594a25c64c267d4f3f10ac1550bf6ce700))
+* **infra:** round-2 chart, release and auth docs findings ([606b6fc](https://github.com/AtomiCloud/nitrite.helium/commit/606b6fc9be63a2add86d3ac0f82a5a016356d2f7))
+* **chart:** termination, folder-scoped secrets, origin labels, LPSM names ([34cdb73](https://github.com/AtomiCloud/nitrite.helium/commit/34cdb73c67a9c34cdd80c555686af375b7da1685))
+* **round2:** typed search results, job outcomes + nonzero exits, fail-closed local effects, final binding/kv/portal validation ([03c8583](https://github.com/AtomiCloud/nitrite.helium/commit/03c8583dc85251dbfb1d9f55d54eb915b1d1e0b5))
+
+
+### 🧪 Tests 🧪
+
+* fix fetch input type ([4001d21](https://github.com/AtomiCloud/nitrite.helium/commit/4001d218eb8e8e7006cf5dc0f848714886036f9d))
+* write per-tier coverage to reports/unit and add Garden verify task ([0d4a715](https://github.com/AtomiCloud/nitrite.helium/commit/0d4a71576eda631ee4a3bdad51e122b5324187e3))
+
 ## [1.21.1](https://github.com/AtomiCloud/nitroso.helium/compare/v1.21.0...v1.21.1) (2026-11-06)
 
 

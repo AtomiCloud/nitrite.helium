@@ -20,7 +20,7 @@ A Chart to deploy Bun Cronjob
 | image.repository | string | `"nitrite-helium-scheduler"` |  |
 | image.tag | string | `""` |  |
 | imagePullSecrets | list | `[]` |  |
-| livenessProbe | object | `{"enabled":true,"failureThreshold":3,"initialDelaySeconds":5,"periodSeconds":30,"timeoutSeconds":5}` | Cheap process-table liveness check; a hung run is bounded by `activeDeadlineSeconds` |
+| livenessProbe | object | `{"enabled":true,"failureThreshold":3,"initialDelaySeconds":5,"periodSeconds":30,"timeoutSeconds":5}` | Liveness: a cheap process-table sanity check. It deliberately does not judge run progress; a hung run is bounded by `activeDeadlineSeconds`, not by killing a healthy long run. |
 | logtoAuth | object | `{"enabled":true,"keys":{"CLIENT_ID":"NITRITE_AUTH__CLIENT_ID","CLIENT_SECRET":"NITRITE_AUTH__CLIENT_SECRET","RESOURCE":"NITRITE_AUTH__RESOURCE","SCOPES":"NITRITE_AUTH__SCOPES","TIMEOUT_SECONDS":"NITRITE_AUTH__TIMEOUT_SECONDS","TOKEN_ENDPOINT":"NITRITE_AUTH__TOKEN_ENDPOINT"},"secretName":""}` | Logto M2M auth wiring (NITRITE_AUTH__*). Referenced from a Secret, never inlined. Non-secret defaults live in app/*.config.yaml (auth.logto.*). |
 | logtoAuth.enabled | bool | `true` | Render explicit secretKeyRef env (optional keys); envFromSecret also carries them |
 | logtoAuth.keys | object | `{"CLIENT_ID":"NITRITE_AUTH__CLIENT_ID","CLIENT_SECRET":"NITRITE_AUTH__CLIENT_SECRET","RESOURCE":"NITRITE_AUTH__RESOURCE","SCOPES":"NITRITE_AUTH__SCOPES","TIMEOUT_SECONDS":"NITRITE_AUTH__TIMEOUT_SECONDS","TOKEN_ENDPOINT":"NITRITE_AUTH__TOKEN_ENDPOINT"}` | Secret key per variable |
@@ -29,22 +29,22 @@ A Chart to deploy Bun Cronjob
 | nodeSelector | object | `{}` |  |
 | podAnnotations | object | `{}` |  |
 | podSecurityContext | object | `{}` |  |
-| preStopSleepSeconds | int | `3` | preStop sleep before SIGTERM (cache-and-drain.md section 2) |
-| secretEnv | object | `{}` | Extra env from Secret keys: ENV_NAME: {secret, key} |
-| terminationGracePeriodSeconds | int | `18` | Pod grace period (cache-and-drain.md section 2) |
-| readinessProbe | object | `{"enabled":true,"failureThreshold":3,"initialDelaySeconds":0,"periodSeconds":5,"timeoutSeconds":2}` | Job-appropriate readiness: marker file written after the merged config validated, removed on stop. Deployment surge settings are not applicable to a CronJob |
+| preStopSleepSeconds | int | `3` | preStop `sleep` before SIGTERM so endpoint/enrichment updates settle (cache-and-drain.md section 2: 3 seconds) |
+| readinessProbe | object | `{"enabled":true,"failureThreshold":3,"initialDelaySeconds":0,"periodSeconds":5,"timeoutSeconds":2}` | Job-appropriate readiness (diene-corpus concepts/cache-and-drain.md section 2 requires a readiness probe on all workloads). Deployment rollout settings (`maxUnavailable: 0`, `maxSurge: 1`) have no CronJob equivalent: a CronJob never rolls pods and overlap is governed by `concurrencyPolicy` (see docs/contributor/scheduler/features/termination-and-probes.mdx). |
+| readyFile | string | `"/ready/ready"` | Readiness marker written by the app only after the merged landscape config loaded and validated (so "ready" proves the config is valid, not just mounted) and removed the moment a stop begins, so a draining pod reports unready. Lives on a pod-local emptyDir. |
 | resources | object | `{}` |  |
 | restartPolicy | string | `"Never"` |  |
 | schedule | string | `"@midnight"` |  |
+| secretEnv | object | `{}` | Extra env from Secret keys: ENV_NAME: {secret: <name>, key: <key>}. Use it to map a folder-prefixed key (HELIUM_X, from the ExternalSecret mapping) back to the env name the app reads. |
 | securityContext | object | `{}` |  |
 | serviceAccount.annotations | object | `{}` |  |
 | serviceAccount.create | bool | `false` |  |
 | serviceAccount.name | string | `""` |  |
-| serviceTree.cluster | string | unset | Optional; with it (and no fullnameOverride) resources are named {l}-{c}-{p}-{s}-{m} |
 | serviceTree.landscape | string | `"lapras"` |  |
 | serviceTree.module | string | `"scheduler"` |  |
 | serviceTree.platform | string | `"nitrite"` |  |
 | serviceTree.service | string | `"helium"` |  |
+| terminationGracePeriodSeconds | int | `18` | Pod grace period (diene-corpus concepts/cache-and-drain.md section 2: 18 seconds) |
 | tolerations | list | `[]` |  |
 | topologySpreadConstraints | object | `{}` |  |
 

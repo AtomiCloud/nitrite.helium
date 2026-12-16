@@ -5,7 +5,11 @@ import type { TrainSchedule } from './interface.ts';
 class VendorShapeError extends Error {
   constructor(
     readonly reason:
-      'missing_station_data' | 'missing_search_data' | 'malformed_json' | 'malformed_envelope' | 'missing_row_fields',
+      | 'missing_station_data'
+      | 'missing_search_data'
+      | 'malformed_json'
+      | 'malformed_envelope'
+      | 'missing_row_fields',
     message: string,
     options?: { cause?: unknown },
   ) {

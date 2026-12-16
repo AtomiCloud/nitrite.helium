@@ -1,0 +1,31 @@
+name: ⚡ Reusable Helm
+
+on:
+  workflow_call:
+    inputs:
+      atomi_platform:
+        required: true
+        type: string
+      atomi_service:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  helm:
+    name: Helm Lint and Template
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    steps:
+      # Setup
+      - uses: AtomiCloud/actions.setup-nix@v4
+        with:
+          namespacelabs: 'false'
+          fetch-depth: '1'
+
+      # Action
+      - name: Lint and template the deploy chart
+        run: nix develop .#ci -c ./scripts/ci/helm.sh

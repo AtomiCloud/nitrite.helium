@@ -324,9 +324,7 @@ class Cli {
             const message = login.error.message;
             if (/multiple login/i.test(message)) {
               this.err(
-                'Login failed: this account already has an active KTMB session (only one session per ' +
-                  'account is allowed). Release the existing session (log it out, or use KTMB "Forget ' +
-                  `Password" to reset) and then re-login — or use a different account. Detail: ${message}`,
+                `Login failed: this account already has an active KTMB session (only one session per account is allowed). Release the existing session (log it out, or use KTMB "Forget Password" to reset) and then re-login — or use a different account. Detail: ${message}`,
               );
             }
             this.err(`Login failed: ${message}`);

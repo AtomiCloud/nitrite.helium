@@ -10,15 +10,19 @@ set -euo pipefail
 [ "${GITHUB_BRANCH:-}" = '' ] && echo "❌ 'GITHUB_BRANCH' env var not set" && exit 1
 [ "${GITHUB_REPO_REF:-}" = '' ] && echo "❌ 'GITHUB_REPO_REF' env var not set" && exit 1
 
-HELM_VERSION="${1:-}"
-
+HELM_VERSION="${1:-}" # release version without the leading v (e.g. 1.2.3)
 
 SHA="$(echo "${GITHUB_SHA}" | head -c 6)"
 # shellcheck disable=SC2001
 BRANCH="$(echo "${GITHUB_BRANCH}" | sed 's/[._-]*$//')"
 IMAGE_VERSION="${SHA}-${BRANCH}"
 
-[ "${HELM_VERSION:-}" = '' ] && HELM_VERSION="v0.0.0-${IMAGE_VERSION}"
+if [ "${HELM_VERSION:-}" = '' ]; then
+  HELM_VERSION="0.0.0-${IMAGE_VERSION}"
+else
+  # a release: the chart deploys the semver image CD pushed (v<version>)
+  IMAGE_VERSION="v${HELM_VERSION}"
+fi
 
 echo "📝 Generating Image tags..."
 echo "📝 Helm version: ${HELM_VERSION}"

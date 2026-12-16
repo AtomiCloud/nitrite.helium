@@ -1,0 +1,71 @@
+name: ⚡ Reusable Docker
+
+on:
+  workflow_call:
+    inputs:
+      atomi_platform:
+        required: true
+        type: string
+      atomi_service:
+        required: true
+        type: string
+
+      image_name:
+        required: true
+        type: string
+      dockerfile:
+        required: false
+        type: string
+        default: 'Dockerfile'
+      context:
+        required: false
+        type: string
+        default: '.'
+      platform:
+        required: false
+        type: string
+        default: 'linux/arm64,linux/amd64'
+      version:
+        description: 'Release tag (v1.2.3) for the semver image tag (CD only)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Docker
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-24.04
+    steps:
+      # Setup (checkout + buildx + QEMU for the multi-arch build + GITHUB_REF_SLUG)
+      - uses: AtomiCloud/actions.setup-docker@v2
+        with:
+          namespacelabs: 'false'
+
+      # Action: every input goes through env, never interpolated into the script
+      - name: Build and Push Docker
+        run: ./scripts/ci/docker.sh "${CI_VERSION}"
+        env:
+          LATEST_BRANCH: main
+
+          # registry (ghcr, the workflow GITHUB_TOKEN; no other secret)
+          DOMAIN: ghcr.io
+          DOCKER_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          DOCKER_USER: ${{ github.actor }}
+
+          # downwards API
+          GITHUB_REPO_REF: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_BRANCH: ${{ env.GITHUB_REF_SLUG }}
+
+          # build config
+          CI_VERSION: ${{ inputs.version }}
+          CI_DOCKER_IMAGE: ${{ inputs.image_name }}
+          CI_DOCKER_CONTEXT: ${{ inputs.context }}
+          CI_DOCKERFILE: ${{ inputs.dockerfile }}
+          CI_DOCKER_PLATFORM: ${{ inputs.platform }}

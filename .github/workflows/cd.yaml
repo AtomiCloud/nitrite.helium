@@ -1,0 +1,44 @@
+name: CD
+
+# A release tag. `release.yaml` creates the tag with the workflow GITHUB_TOKEN, and a tag pushed with that
+# token does not start workflows, so `release.yaml` dispatches this workflow on the new tag explicitly.
+# A tag pushed by a person (or an app token) starts it through the `push` trigger.
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  docker:
+    name: Push Docker (nitrite-helium)
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/⚡reusable-docker.yaml
+    with:
+      atomi_platform: ${{ github.repository_owner }}
+      atomi_service: ${{ github.event.repository.name }}
+      image_name: nitrite-helium
+      dockerfile: ./infra/Dockerfile
+      context: .
+      version: ${{ github.ref_name }}
+  helm:
+    name: Publish Helm Chart
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/⚡reusable-helm-publish.yaml
+    with:
+      atomi_platform: ${{ github.repository_owner }}
+      atomi_service: ${{ github.event.repository.name }}
+      version: ${{ github.ref_name }}

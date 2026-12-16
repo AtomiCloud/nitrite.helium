@@ -11,10 +11,10 @@ related:
 
 `POST <tokenEndpoint>` with HTTP Basic credentials and a form body.
 
-| Part    | Value                                                   |
-| ------- | ------------------------------------------------------- |
-| Header  | `Authorization: Basic base64(clientId:clientSecret)`    |
+| Part    | Value                                                              |
+| ------- | ------------------------------------------------------------------ |
+| Header  | `Authorization: Basic base64(clientId:clientSecret)`               |
 | Body    | `grant_type=client_credentials&resource=<resource>&scope=<scopes>` |
-| Timeout | `timeoutSeconds`, default 10                            |
+| Timeout | `timeoutSeconds`, default 10                                       |
 
 The reply is cached as described in [token lifecycle](../features/token-lifecycle.mdx). Settings are listed under [configuration](../overview.mdx#configuration).

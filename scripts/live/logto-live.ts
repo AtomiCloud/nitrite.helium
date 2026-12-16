@@ -55,11 +55,11 @@ const form = async (url: string, id: string, sec: string, body: Record<string, s
     method: 'POST',
     headers: {
       'content-type': 'application/x-www-form-urlencoded',
-      authorization: 'Basic ' + Buffer.from(`${id}:${sec}`).toString('base64'),
+      authorization: `Basic ${Buffer.from(`${id}:${sec}`).toString('base64')}`,
     },
     body: new URLSearchParams(body),
   });
-  return (await r.json()) as any;
+  return (await r.json()) as Record<string, string>;
 };
 const mt = await form(`${admin}/oidc/token`, env.LOGTO_MGMT_ID, env.LOGTO_MGMT_SECRET, {
   grant_type: 'client_credentials',
@@ -70,7 +70,7 @@ const st = await fetch(`${logto}/api/subject-tokens`, {
   method: 'POST',
   headers: { authorization: `Bearer ${mt.access_token}`, 'content-type': 'application/json' },
   body: JSON.stringify({ userId: env.LOGTO_TEST_USER_ID }),
-}).then(r => r.json() as any);
+}).then(r => r.json() as Promise<{ subjectToken: string }>);
 const ut = await form(`${logto}/oidc/token`, env.LOGTO_WEB_APP_ID, env.LOGTO_WEB_APP_SECRET, {
   grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
   subject_token: st.subjectToken,

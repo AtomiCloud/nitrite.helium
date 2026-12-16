@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Build and push one multi-arch image to ghcr. Usage: docker.sh [version]   (version = release tag, e.g. v1.2.3)
+# Only the registry credential (GITHUB_TOKEN) is used: no other secret. The layer cache lives in the registry.
 set -euo pipefail
 
 # check for necessary env vars
@@ -15,21 +17,16 @@ set -euo pipefail
 [ "${DOCKER_PASSWORD:-}" = '' ] && echo "❌ 'DOCKER_PASSWORD' env var not set" && exit 1
 [ "${DOCKER_USER:-}" = '' ] && echo "❌ 'DOCKER_USER' env var not set" && exit 1
 
-[ "${S3_KEY_ID:-}" = '' ] && echo "❌ 'S3_KEY_ID' env var not set" && exit 1
-[ "${S3_KEY_SECRET:-}" = '' ] && echo "❌ 'S3_KEY_SECRET' env var not set" && exit 1
-[ "${S3_BUCKET:-}" = '' ] && echo "❌ 'S3_BUCKET' env var not set" && exit 1
-[ "${S3_REGION:-}" = '' ] && echo "❌ 'S3_REGION' env var not set" && exit 1
-[ "${S3_URL:-}" = '' ] && echo "❌ 'S3_URL' env var not set" && exit 1
-
 [ "${LATEST_BRANCH:-}" = '' ] && echo "❌ 'LATEST_BRANCH' env var not set" && exit 1
 
+version="${1:-}"
 
 onExit() {
   rc="$?"
   if [ "$rc" = '0' ]; then
-    echo "✅ Successfully built and run images"
+    echo "✅ Successfully built and pushed images"
   else
-    echo "❌ Failed to run Docker image"
+    echo "❌ Failed to build and push images"
   fi
 }
 
@@ -51,37 +48,36 @@ SHA="$(echo "${GITHUB_SHA}" | head -c 6)"
 BRANCH="${GITHUB_BRANCH//[._-]*$//}"
 IMAGE_VERSION="${SHA}-${BRANCH}"
 
-# Generate image references
-COMMIT_IMAGE_REF="${IMAGE_ID}:${IMAGE_VERSION}"
-BRANCH_IMAGE_REF="${IMAGE_ID}:${BRANCH}"
-LATEST_IMAGE_REF="${IMAGE_ID}:latest"
-
-# Generate cache references
-CACHE_COMMIT="${IMAGE_ID}/${SHA}-${BRANCH}"
-CACHE_BRANCH="${IMAGE_ID}/${BRANCH}"
-CACHE_LATEST="${IMAGE_ID}/latest"
-
-echo "  ✅ Commit Image Ref: ${COMMIT_IMAGE_REF}"
-echo "  ✅ Branch Image Ref: ${BRANCH_IMAGE_REF}"
-echo "  ✅ Latest Image Ref: ${LATEST_IMAGE_REF}"
-echo ""
-echo "  ✅ Commit Cache: ${CACHE_COMMIT}"
-echo "  ✅ Branch Cache: ${CACHE_BRANCH}"
-echo "  ✅ Latest Cache: ${CACHE_LATEST}"
-
-echo "🔨 Building Dockerfile..."
-args=""
+# Generate image references (unique: a tag build has branch == version)
+tags=("${IMAGE_ID}:${IMAGE_VERSION}")
+add_tag() {
+  local t="$1" x
+  for x in "${tags[@]}"; do [ "$x" = "$t" ] && return 0; done
+  tags+=("$t")
+}
+add_tag "${IMAGE_ID}:${BRANCH}"
 if [ "$BRANCH" = "$LATEST_BRANCH" ]; then
   echo "🔎 Detected branch is '${LATEST_BRANCH}', push 'latest' tag!"
-  args="-t ${LATEST_IMAGE_REF}"
+  add_tag "${IMAGE_ID}:latest"
 fi
+[ "${version}" != '' ] && add_tag "${IMAGE_ID}:${version}"
 
-# shellcheck disable=SC2086
+# Layer cache in the registry (GITHUB_TOKEN only); a missing cache is not an error
+CACHE_REF="${IMAGE_ID}:buildcache"
+
+args=()
+for t in "${tags[@]}"; do
+  echo "  ✅ Image Ref: ${t}"
+  args+=(-t "$t")
+done
+
+echo "🔨 Building Dockerfile..."
 docker buildx build \
   "${CI_DOCKER_CONTEXT}" \
   -f "${CI_DOCKERFILE}" \
-  --platform=${CI_DOCKER_PLATFORM} \
+  --platform="${CI_DOCKER_PLATFORM}" \
+  --cache-from "type=registry,ref=${CACHE_REF}" \
+  --cache-to "type=registry,ref=${CACHE_REF},mode=max" \
   --push \
-  -t "${COMMIT_IMAGE_REF}" $args \
-  -t "${BRANCH_IMAGE_REF}"
-echo "✅ Pushed branch image!"
+  "${args[@]}"
+echo "✅ Pushed images!"

@@ -37,7 +37,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: ./.github/workflows/⚡reusable-helm.yaml
+    uses: ./.github/workflows/⚡reusable-helm-publish.yaml
     with:
       atomi_platform: ${{ github.repository_owner }}
       atomi_service: ${{ github.event.repository.name }}

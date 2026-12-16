@@ -1,3 +1,10 @@
+## [1.22.2](https://github.com/AtomiCloud/nitrite.helium/compare/v1.22.1...v1.22.2) (2026-12-16)
+
+
+### 🐛 Bug Fixes 🐛
+
+* **ci:** pull base and buildkit images from mirror.gcr.io, not Docker Hub ([#19](https://github.com/AtomiCloud/nitrite.helium/issues/19)) ([5915a12](https://github.com/AtomiCloud/nitrite.helium/commit/5915a12b2534bff600cb042e77095699de6b8f46)), closes [nitrite.argon#35](https://github.com/AtomiCloud/nitrite.argon/issues/35)
+
 ## [1.22.1](https://github.com/AtomiCloud/nitrite.helium/compare/v1.22.0...v1.22.1) (2026-12-16)
 
 

@@ -174,10 +174,12 @@ class MobileSearchCore {
 
   async stations(userData: string, proxy?: string, spoofIp = false): Promise<SearchResult<StationMap>> {
     const d = await this.#post<StationsData>('/v1/shuttletrip/Station', userData, {}, proxy, spoofIp);
-    return andThen(d, (v): SearchResult<StationMap> =>
-      Array.isArray(v?.stations)
-        ? ok(new Map(v.stations.map(s => [s.id, s.stationData] as [string, string])))
-        : fail(new VendorShapeError('malformed_envelope', 'KTMB station list missing')),
+    return andThen(
+      d,
+      (v): SearchResult<StationMap> =>
+        Array.isArray(v?.stations)
+          ? ok(new Map(v.stations.map(s => [s.id, s.stationData] as [string, string])))
+          : fail(new VendorShapeError('malformed_envelope', 'KTMB station list missing')),
     );
   }
 
@@ -210,10 +212,12 @@ class MobileSearchCore {
     };
 
     const res = await this.#post<SearchData>('/v1/shuttletrip/Search', userData, body, proxy, spoofIp);
-    return andThen(res, (v): SearchResult<string> =>
-      typeof v?.searchData === 'string'
-        ? ok(v.searchData)
-        : fail(new VendorShapeError('missing_search_data', 'KTMB search reply has no searchData')),
+    return andThen(
+      res,
+      (v): SearchResult<string> =>
+        typeof v?.searchData === 'string'
+          ? ok(v.searchData)
+          : fail(new VendorShapeError('missing_search_data', 'KTMB search reply has no searchData')),
     );
   }
 
@@ -231,10 +235,12 @@ class MobileSearchCore {
     };
 
     const res = await this.#post<TripData>('/v1/shuttletrip/Trip', userData, body, proxy, spoofIp);
-    return andThen(res, (v): SearchResult<TrainSchedule[]> =>
-      Array.isArray(v?.trips)
-        ? ok(v.trips.map(t => this.#toSchedule(t)))
-        : fail(new VendorShapeError('malformed_envelope', 'KTMB trip reply has no trips')),
+    return andThen(
+      res,
+      (v): SearchResult<TrainSchedule[]> =>
+        Array.isArray(v?.trips)
+          ? ok(v.trips.map(t => this.#toSchedule(t)))
+          : fail(new VendorShapeError('malformed_envelope', 'KTMB trip reply has no trips')),
     );
   }
 

@@ -2,7 +2,7 @@ import { describe, test } from 'bun:test';
 import 'should';
 import { LogtoAuth } from './auth.ts';
 import { InMemoryTokenCache } from './token_cache.ts';
-import { applyAuthEnv, type LogtoConfig } from '../config/auth/logto.config.ts';
+import { applyAuthEnv, authNotConfigured, type LogtoConfig } from '../config/auth/logto.config.ts';
 
 const SECRET = 's3cr3t-value';
 const cfg: LogtoConfig = {
@@ -516,5 +516,36 @@ describe('env spelling alignment with the chart (G10)', () => {
     out.clientId.should.equal('a');
     out.scopes!.should.equal('x'); // fallback still honoured
     (() => applyAuthEnv(cfg, { HELIUM_NITRITE_AUTH__TIMEOUT_SECONDS: 'abc' })).should.throw(/TIMEOUT_SECONDS/);
+  });
+});
+
+describe('authNotConfigured (G13)', () => {
+  const base = {
+    tokenEndpoint: 'https://l.example.com/oidc/token',
+    clientId: '',
+    clientSecret: '',
+    resource: 'https://api.example.com',
+  };
+
+  test('present-but-empty credentials in either spelling mean not configured; absent or filled do not', () => {
+    // Arrange / Act / Assert
+    authNotConfigured(base, {
+      HELIUM_NITRITE_AUTH__CLIENT_ID: '',
+      HELIUM_NITRITE_AUTH__CLIENT_SECRET: '',
+    }).should.be.true();
+    authNotConfigured(base, { NITRITE_AUTH__CLIENT_ID: '', NITRITE_AUTH__CLIENT_SECRET: '' }).should.be.true();
+    authNotConfigured(base, {
+      HELIUM_NITRITE_AUTH__CLIENT_ID: 'id',
+      HELIUM_NITRITE_AUTH__CLIENT_SECRET: '',
+    }).should.be.true();
+    authNotConfigured(base, {}).should.be.false();
+    authNotConfigured(base, {
+      HELIUM_NITRITE_AUTH__CLIENT_ID: 'id',
+      HELIUM_NITRITE_AUTH__CLIENT_SECRET: 's',
+    }).should.be.false();
+    authNotConfigured(
+      { ...base, clientId: 'cfg', clientSecret: 'cfg' },
+      { HELIUM_NITRITE_AUTH__CLIENT_ID: '' },
+    ).should.be.false();
   });
 });

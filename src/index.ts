@@ -16,7 +16,7 @@ import { Streamer } from './lib/streamer.ts';
 import { Authenticator } from './lib/authenticator.ts';
 import { loadRedis, loadZinc } from './constructors.ts';
 import { LogtoAuth } from './lib/auth.ts';
-import { applyAuthEnv } from './config/auth/logto.config.ts';
+import { applyAuthEnv, authNotConfigured } from './config/auth/logto.config.ts';
 import type { Auth } from './lib/interfaces.ts';
 import { DetailFactory } from './errors/error_utility.ts';
 import { Utility } from './utility.ts';
@@ -46,6 +46,11 @@ const logger = pinoCaller(baseLogger);
 // The entry point owns shutdown: stop new work, bounded drain, close Redis, flush traces, exit.
 lifecycle.onClose('telemetry', () => otel.shutdown());
 lifecycle.install();
+// Logto not provisioned yet (empty client credentials in the env): skip cleanly, once, before any dependency starts.
+if (authNotConfigured(cfg.auth.logto)) {
+  logger.info('auth not configured, skipping');
+  await lifecycle.exit(0);
+}
 // Start DI. Validate the FINAL Logto binding first (it throws on a bad binding), so a failed start never
 // opens a Redis connection or publishes readiness.
 const auth: Auth = new LogtoAuth(applyAuthEnv(cfg.auth.logto));

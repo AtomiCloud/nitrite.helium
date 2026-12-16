@@ -1,3 +1,10 @@
+## [1.22.1](https://github.com/AtomiCloud/nitrite.helium/compare/v1.22.0...v1.22.1) (2026-12-16)
+
+
+### 🐛 Bug Fixes 🐛
+
+* **auth:** skip cleanly (exit 0) when Logto client credentials are empty (G13) ([#18](https://github.com/AtomiCloud/nitrite.helium/issues/18)) ([20abde3](https://github.com/AtomiCloud/nitrite.helium/commit/20abde30f9e371a4d5696e4a151f56047f6d6bf4))
+
 ## [1.22.0](https://github.com/AtomiCloud/nitrite.helium/compare/v1.21.1...v1.22.0) (2026-12-16)
 
 

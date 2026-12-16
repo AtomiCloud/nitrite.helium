@@ -84,3 +84,15 @@ export const validateLogtoBinding = (c: LogtoConfig): string[] => {
   }
   return problems;
 };
+
+/**
+ * The cluster can start before Logto exists, and the env then carries EMPTY client credentials (the variable is
+ * present, its value is empty). That is "auth not configured": the job should skip cleanly (exit 0), not fail.
+ * A variable that is absent everywhere stays a misconfiguration (validateLogtoBinding rejects it), so a mistyped
+ * name is never mistaken for "not configured yet".
+ */
+export const authNotConfigured = (c: LogtoConfig, env: Record<string, string | undefined> = process.env): boolean => {
+  const final = applyAuthEnv(c, env);
+  if (final.clientId?.trim() && final.clientSecret?.trim()) return false;
+  return ENV_PREFIXES.some(p => ['CLIENT_ID', 'CLIENT_SECRET'].some(k => env[`${p}${k}`] !== undefined));
+};
